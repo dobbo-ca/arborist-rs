@@ -391,14 +391,14 @@ pub fn sampled(i: u32, n: u32) -> bool {
 }
 
 /// gositter `gs.go`.
-impl<'t> DumpNode for gositter::Node<'t> {
-    type Cursor = gositter::TreeCursor<'t>;
+impl<'t> DumpNode for arborist::Node<'t> {
+    type Cursor = arborist::TreeCursor<'t>;
 
     fn kind(self) -> &'static str {
-        gositter::Node::kind(self)
+        arborist::Node::kind(self)
     }
     fn symbol(self) -> u16 {
-        gositter::Node::symbol(self)
+        arborist::Node::symbol(self)
     }
     fn named(self) -> bool {
         self.is_named()
@@ -410,10 +410,10 @@ impl<'t> DumpNode for gositter::Node<'t> {
         self.is_missing()
     }
     fn is_error(self) -> bool {
-        gositter::Node::is_error(self)
+        arborist::Node::is_error(self)
     }
     fn has_error(self) -> bool {
-        gositter::Node::has_error(self)
+        arborist::Node::has_error(self)
     }
     fn start(self) -> u32 {
         self.start_byte()
@@ -436,10 +436,10 @@ impl<'t> DumpNode for gositter::Node<'t> {
         self.named_child_count()
     }
     fn child(self, i: u32) -> Option<Self> {
-        gositter::Node::child(self, i)
+        arborist::Node::child(self, i)
     }
     fn named_child(self, i: u32) -> Option<Self> {
-        gositter::Node::named_child(self, i)
+        arborist::Node::named_child(self, i)
     }
     fn by_field(self, name: &str) -> Option<Self> {
         self.child_by_field_name(name)
@@ -448,7 +448,7 @@ impl<'t> DumpNode for gositter::Node<'t> {
         self.field_name_for_child(i)
     }
     fn parent(self) -> Option<Self> {
-        gositter::Node::parent(self)
+        arborist::Node::parent(self)
     }
     fn same(self, other: Self) -> bool {
         self.equals(other)
@@ -457,7 +457,7 @@ impl<'t> DumpNode for gositter::Node<'t> {
         self.utf8_text(src)
     }
     fn walk(self) -> Self::Cursor {
-        gositter::Node::walk(self)
+        arborist::Node::walk(self)
     }
     fn sexp(self) -> String {
         self.to_sexp()
@@ -467,11 +467,11 @@ impl<'t> DumpNode for gositter::Node<'t> {
     }
 }
 
-impl<'t> DumpCursor for gositter::TreeCursor<'t> {
-    type Node = gositter::Node<'t>;
+impl<'t> DumpCursor for arborist::TreeCursor<'t> {
+    type Node = arborist::Node<'t>;
 
     fn node(&self) -> Self::Node {
-        gositter::TreeCursor::node(self)
+        arborist::TreeCursor::node(self)
     }
     fn field(&self) -> Option<&'static str> {
         self.field_name()

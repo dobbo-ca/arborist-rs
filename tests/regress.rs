@@ -7,7 +7,7 @@ mod common;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use gositter::{FieldId, Language, Node, Parser, SummaryCheck, TreeCursor};
+use arborist::{FieldId, Language, Node, Parser, SummaryCheck, TreeCursor};
 
 /// Cases per directory, from gositter v0.2.0 `testdata/regress`.
 const CASES: [(&str, usize); 21] = [
@@ -131,7 +131,7 @@ fn regress(dir: &'static str) {
                     check_preorder_mask(&mut errs, &name, root, &kinds);
                 }
                 let mut got = Vec::new();
-                gositter_treedump::dump(&mut got, root, fields, &src);
+                arborist_treedump::dump(&mut got, root, fields, &src);
                 if got != want {
                     errs.push(format!("{name} (pass {pass}): {}", first_diff(&want, &got)));
                 }
@@ -173,7 +173,7 @@ fn regress_json() {
     regress("json");
 }
 
-// The grammars wired in gositter-grammars run; the rest wait for their wiring (gositter-rs-2f0.15).
+// The grammars wired in arborist-grammars run; the rest wait for their wiring (gositter-rs-2f0.15).
 macro_rules! regress_wired {
     ($($name:ident => $dir:literal,)*) => {$(
         #[test]

@@ -1,5 +1,5 @@
 [package]
-name = "gositter-fuzz"
+name = "arborist-fuzz"
 version = "0.0.0"
 edition = "2024"
 publish = false
@@ -9,9 +9,9 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-gositter = { path = ".." }
-gositter-grammars = { path = "../grammars" }
-gositter-treedump = { path = "../treedump" }
+arborist = { path = ".." }
+arborist-grammars = { path = "../grammars" }
+arborist-treedump = { path = "../treedump" }
 
 # Not part of the root workspace: only this crate may depend on libfuzzer-sys (README, Differences).
 [workspace]

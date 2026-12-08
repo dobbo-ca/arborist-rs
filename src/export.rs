@@ -445,7 +445,7 @@ impl Parser {
     /// tree that new_node sent down the short path.
     #[doc(hidden)]
     pub fn one_child_summary_ok(&self) -> (usize, bool) {
-        let lang = self.language.expect("gositter: no language");
+        let lang = self.language.expect("arborist: no language");
         let mut sp = pool_copy(&self.tree.pool);
         let mut nodes = 0;
         let mut stack = vec![self.root_subtree()];
@@ -495,7 +495,7 @@ impl Parser {
     #[doc(hidden)]
     pub fn summaries_ok(&self) -> SummaryCheck {
         let mut c = SummaryCheck::default();
-        let lang = self.language.expect("gositter: no language");
+        let lang = self.language.expect("arborist: no language");
         let mut sp = pool_copy(&self.tree.pool);
         let mut stack = vec![self.root_subtree()];
         while let Some(s) = stack.pop() {

@@ -1,6 +1,6 @@
 //! The frozen interface (src/api.rs): plan Task 1.
 
-use gositter::*;
+use arborist::*;
 
 #[test]
 fn parse_action_readers() {
@@ -85,7 +85,7 @@ fn views_are_little_endian() {
 }
 
 #[test]
-#[should_panic(expected = "gositter: bool table byte 2")]
+#[should_panic(expected = "arborist: bool table byte 2")]
 fn bools_reject_other_bytes() {
     Bools::new(&[2]).get(0);
 }
@@ -145,7 +145,7 @@ fn auto_traits() {
 fn language_error_text() {
     assert_eq!(
         LanguageError { abi_version: 12 }.to_string(),
-        "gositter: incompatible language ABI version 12"
+        "arborist: incompatible language ABI version 12"
     );
 }
 

@@ -1,6 +1,8 @@
-# gositter-rs
+# arborist-rs
 
-A pure-Rust port of [gositter](https://github.com/dobbo-ca/gositter) v0.2.0 (7a27b30), which is a pure-Go port of the [tree-sitter](https://github.com/tree-sitter/tree-sitter) v0.25.0 runtime, with all 21 grammars gositter ships. The crate is `gositter`. It is the parser under [graphify-rs](https://github.com/dobbo-ca/graphify-rs).
+Formerly gositter-rs.
+
+A pure-Rust port of [gositter](https://github.com/dobbo-ca/gositter) v0.2.0 (7a27b30), which is a pure-Go port of the [tree-sitter](https://github.com/tree-sitter/tree-sitter) v0.25.0 runtime, with all 21 grammars gositter ships. The crate is `arborist`. It is the parser under [graphify-rs](https://github.com/dobbo-ca/graphify-rs).
 
 Status: P0 (CI skeleton). Design: [graphify-rs design](https://github.com/dobbo-ca/graphify-rs/blob/main/docs/superpowers/specs/2026-11-12-graphify-rs-design.md).
 
@@ -10,8 +12,8 @@ A Cargo workspace. Plan: `docs/superpowers/plans/2026-11-13-runtime.md` (runtime
 
 | Path | Package | Contents |
 |---|---|---|
-| `src/` | `gositter` | the runtime; `src/api.rs` is the frozen interface with the grammars (changes: `docs/CONTRACT_CHANGES.md`) |
-| `treedump/` | `gositter-treedump` | port of gositter's `internal/treedump`, the dump format of the goldens |
+| `src/` | `arborist` | the runtime; `src/api.rs` is the frozen interface with the grammars (changes: `docs/CONTRACT_CHANGES.md`) |
+| `treedump/` | `arborist-treedump` | port of gositter's `internal/treedump`, the dump format of the goldens |
 
 ## Parity
 
@@ -32,7 +34,7 @@ None.
 | Repos private | Public | Owner decision, 2026-11-12. |
 | Tracked in the rust-ports checklist | Tracked in this repo's beads | Owner decision: rust-ports is for image libraries only. |
 | CI on ARC only | GitHub-hosted runners (Linux; macOS for darwin test and release jobs from P2) | Owner decision, 2026-11-24; darwin binaries ship. |
-| No C in the build graph | fuzz/ uses libfuzzer-sys (builds libFuzzer with cc) | test tool only, own workspace, never linked into gositter; same as dobbo-ca/deflate-rs |
+| No C in the build graph | fuzz/ uses libfuzzer-sys (builds libFuzzer with cc) | test tool only, own workspace, never linked into arborist; same as dobbo-ca/deflate-rs |
 
 ## Building
 

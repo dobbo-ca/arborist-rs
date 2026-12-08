@@ -96,7 +96,7 @@ impl Language {
 
     /// The bits that stand for the named node kinds in `Node::preorder_mask`, giving each new
     /// name the next of 32 bits. A tree knows the kinds named before it was parsed. Panics
-    /// with "gositter: more than 32 kinds named to KindMask". No C counterpart.
+    /// with "arborist: more than 32 kinds named to KindMask". No C counterpart.
     pub fn kind_mask(&self, kinds: &[&str]) -> u32 {
         let mut names = self
             .derived
@@ -110,7 +110,7 @@ impl Language {
                 None => {
                     let i = names.len();
                     if i == 32 {
-                        panic!("gositter: more than 32 kinds named to KindMask");
+                        panic!("arborist: more than 32 kinds named to KindMask");
                     }
                     names.push(kind.to_string());
                     let count = self.symbol_count() as usize;
@@ -533,7 +533,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "gositter: more than 32 kinds named to KindMask")]
+    #[should_panic(expected = "arborist: more than 32 kinds named to KindMask")]
     fn kind_mask_panics_on_33rd() {
         let lang = test_language();
         let names: Vec<String> = (0..32).map(|i| format!("k{i}")).collect();

@@ -27,8 +27,8 @@ jobs:
           push: false
           outputs: type=local,dest=gen-out
           provenance: false
-          cache-from: type=gha,scope=gositter-rs-gen
-          cache-to: type=gha,mode=max,scope=gositter-rs-gen
+          cache-from: type=gha,scope=arborist-rs-gen
+          cache-to: type=gha,mode=max,scope=arborist-rs-gen
       - run: du -ab gen-out | sort -n | tail -25 | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -51,5 +51,5 @@ jobs:
           target: grammar-parity
           push: false
           outputs: type=cacheonly
-          cache-from: type=gha,scope=gositter-rs-grammar-parity
-          cache-to: type=gha,mode=max,scope=gositter-rs-grammar-parity
+          cache-from: type=gha,scope=arborist-rs-grammar-parity
+          cache-to: type=gha,mode=max,scope=arborist-rs-grammar-parity

@@ -199,7 +199,7 @@ fn iswalnum(ch: i32) -> bool {
 }
 
 /// advance_word
-fn advance_word(l: &mut gositter::Lexer<'_>, unquoted_word: &mut Vec<u8>) -> bool {
+fn advance_word(l: &mut arborist::Lexer<'_>, unquoted_word: &mut Vec<u8>) -> bool {
     let mut empty = true;
 
     let mut quote = 0;
@@ -236,14 +236,14 @@ fn advance_word(l: &mut gositter::Lexer<'_>, unquoted_word: &mut Vec<u8>) -> boo
 }
 
 /// scan_bare_dollar
-fn scan_bare_dollar(l: &mut gositter::Lexer<'_>) -> bool {
+fn scan_bare_dollar(l: &mut arborist::Lexer<'_>) -> bool {
     while iswspace(l.lookahead) && l.lookahead != c('\n') && !l.eof() {
         l.advance(true);
     }
 
     if l.lookahead == c('$') {
         l.advance(false);
-        l.result_symbol = Tok::BareDollar as gositter::Symbol;
+        l.result_symbol = Tok::BareDollar as arborist::Symbol;
         l.mark_end();
         return iswspace(l.lookahead) || l.eof() || l.lookahead == c('"');
     }
@@ -252,12 +252,12 @@ fn scan_bare_dollar(l: &mut gositter::Lexer<'_>) -> bool {
 }
 
 /// scan_heredoc_start
-fn scan_heredoc_start(h: &mut Heredoc, l: &mut gositter::Lexer<'_>) -> bool {
+fn scan_heredoc_start(h: &mut Heredoc, l: &mut arborist::Lexer<'_>) -> bool {
     while iswspace(l.lookahead) {
         l.advance(true);
     }
 
-    l.result_symbol = Tok::HeredocStart as gositter::Symbol;
+    l.result_symbol = Tok::HeredocStart as arborist::Symbol;
     h.is_raw = l.lookahead == c('\'') || l.lookahead == c('"') || l.lookahead == c('\\');
 
     // Appends to whatever the delimiter already holds, as C does.
@@ -283,7 +283,7 @@ fn cstr_equal(a: &[u8], b: &[u8]) -> bool {
 }
 
 /// scan_heredoc_end_identifier
-fn scan_heredoc_end_identifier(h: &mut Heredoc, l: &mut gositter::Lexer<'_>) -> bool {
+fn scan_heredoc_end_identifier(h: &mut Heredoc, l: &mut arborist::Lexer<'_>) -> bool {
     h.current_leading_word.clear();
     // Scan the first 'n' characters on this line, to see if they match the
     // heredoc delimiter
@@ -315,9 +315,9 @@ impl Scanner {
     /// scan_heredoc_content
     fn scan_heredoc_content(
         &mut self,
-        l: &mut gositter::Lexer<'_>,
-        middle_type: gositter::Symbol,
-        end_type: gositter::Symbol,
+        l: &mut arborist::Lexer<'_>,
+        middle_type: arborist::Symbol,
+        end_type: arborist::Symbol,
     ) -> bool {
         let mut did_advance = false;
         let h = self.heredocs.last_mut().unwrap();
@@ -356,7 +356,7 @@ impl Scanner {
                         }
                         break 'sw;
                     }
-                    if middle_type == Tok::HeredocBodyBeginning as gositter::Symbol
+                    if middle_type == Tok::HeredocBodyBeginning as arborist::Symbol
                         && l.get_column() == 0
                     {
                         l.result_symbol = middle_type;
@@ -385,7 +385,7 @@ impl Scanner {
                     }
                     l.mark_end();
                     if scan_heredoc_end_identifier(h, l) {
-                        if l.result_symbol == Tok::HeredocEnd as gositter::Symbol {
+                        if l.result_symbol == Tok::HeredocEnd as arborist::Symbol {
                             self.heredocs.pop();
                         }
                         return true;
@@ -403,13 +403,13 @@ impl Scanner {
                                 l.advance(true);
                             }
                         }
-                        if end_type != Tok::SimpleHeredocBody as gositter::Symbol {
+                        if end_type != Tok::SimpleHeredocBody as arborist::Symbol {
                             l.result_symbol = middle_type;
                             if scan_heredoc_end_identifier(h, l) {
                                 return true;
                             }
                         }
-                        if end_type == Tok::SimpleHeredocBody as gositter::Symbol {
+                        if end_type == Tok::SimpleHeredocBody as arborist::Symbol {
                             l.result_symbol = end_type;
                             l.mark_end();
                             if scan_heredoc_end_identifier(h, l) {
@@ -425,11 +425,11 @@ impl Scanner {
     }
 }
 
-impl gositter::ExternalScanner for Scanner {
+impl arborist::ExternalScanner for Scanner {
     /// scan, tree_sitter_bash_external_scanner_scan. The gotos of C jump forward to labels:
     /// `target` is the section a goto enters (2 regex, 3 extglob_pattern, 4 expansion_word,
     /// 5 brace_start), 0 is the normal flow, and `break 'pre` is the jump.
-    fn scan(&mut self, l: &mut gositter::Lexer<'_>, valid_symbols: &[bool]) -> bool {
+    fn scan(&mut self, l: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> bool {
         let v = |t: Tok| valid_symbols[t as usize];
         let mut target = 0u8;
 
@@ -447,7 +447,7 @@ impl gositter::ExternalScanner for Scanner {
                     || (l.lookahead == c('}') && v(Tok::ClosingBrace))
                     || (l.lookahead == c(']') && v(Tok::ClosingBracket));
                 if !at_boundary {
-                    l.result_symbol = Tok::Concat as gositter::Symbol;
+                    l.result_symbol = Tok::Concat as arborist::Symbol;
                     // So for a`b`, we want to return a concat. We check if the
                     // 2nd backtick has whitespace after it, and if it does we
                     // return concat.
@@ -482,7 +482,7 @@ impl gositter::ExternalScanner for Scanner {
                     }
                 }
                 if iswspace(l.lookahead) && v(Tok::ClosingBrace) && !v(Tok::ExpansionWord) {
-                    l.result_symbol = Tok::Concat as gositter::Symbol;
+                    l.result_symbol = Tok::Concat as arborist::Symbol;
                     return true;
                 }
             }
@@ -495,7 +495,7 @@ impl gositter::ExternalScanner for Scanner {
                     if l.lookahead == c('#') {
                         l.advance(false);
                         if l.lookahead != c('}') {
-                            l.result_symbol = Tok::ImmediateDoubleHash as gositter::Symbol;
+                            l.result_symbol = Tok::ImmediateDoubleHash as arborist::Symbol;
                             l.mark_end();
                             return true;
                         }
@@ -508,11 +508,11 @@ impl gositter::ExternalScanner for Scanner {
                 && (l.lookahead == c('#') || l.lookahead == c('=') || l.lookahead == c('!'))
             {
                 if l.lookahead == c('#') {
-                    l.result_symbol = Tok::ExternalExpansionSymHash as gositter::Symbol;
+                    l.result_symbol = Tok::ExternalExpansionSymHash as arborist::Symbol;
                 } else if l.lookahead == c('!') {
-                    l.result_symbol = Tok::ExternalExpansionSymBang as gositter::Symbol;
+                    l.result_symbol = Tok::ExternalExpansionSymBang as arborist::Symbol;
                 } else {
-                    l.result_symbol = Tok::ExternalExpansionSymEqual as gositter::Symbol;
+                    l.result_symbol = Tok::ExternalExpansionSymEqual as arborist::Symbol;
                 }
                 l.advance(false);
                 l.mark_end();
@@ -534,7 +534,7 @@ impl gositter::ExternalScanner for Scanner {
                     || l.lookahead == c(';')
                     || l.lookahead == c('&'))
             {
-                l.result_symbol = Tok::EmptyValue as gositter::Symbol;
+                l.result_symbol = Tok::EmptyValue as arborist::Symbol;
                 return true;
             }
 
@@ -544,8 +544,8 @@ impl gositter::ExternalScanner for Scanner {
             {
                 return self.scan_heredoc_content(
                     l,
-                    Tok::HeredocBodyBeginning as gositter::Symbol,
-                    Tok::SimpleHeredocBody as gositter::Symbol,
+                    Tok::HeredocBodyBeginning as arborist::Symbol,
+                    Tok::SimpleHeredocBody as arborist::Symbol,
                 );
             }
 
@@ -553,7 +553,7 @@ impl gositter::ExternalScanner for Scanner {
                 let h = self.heredocs.last_mut().unwrap();
                 if scan_heredoc_end_identifier(h, l) {
                     self.heredocs.pop();
-                    l.result_symbol = Tok::HeredocEnd as gositter::Symbol;
+                    l.result_symbol = Tok::HeredocEnd as arborist::Symbol;
                     return true;
                 }
             }
@@ -564,8 +564,8 @@ impl gositter::ExternalScanner for Scanner {
             {
                 return self.scan_heredoc_content(
                     l,
-                    Tok::HeredocContent as gositter::Symbol,
-                    Tok::HeredocEnd as gositter::Symbol,
+                    Tok::HeredocContent as arborist::Symbol,
+                    Tok::HeredocEnd as arborist::Symbol,
                 );
             }
 
@@ -632,16 +632,16 @@ impl gositter::ExternalScanner for Scanner {
                         if l.lookahead == c('}') && v(Tok::ClosingBrace) {
                             if v(Tok::ExpansionWord) {
                                 l.mark_end();
-                                l.result_symbol = Tok::ExpansionWord as gositter::Symbol;
+                                l.result_symbol = Tok::ExpansionWord as arborist::Symbol;
                                 return true;
                             }
                             return false;
                         }
-                        l.result_symbol = Tok::TestOperator as gositter::Symbol;
+                        l.result_symbol = Tok::TestOperator as arborist::Symbol;
                         return true;
                     }
                     if iswspace(l.lookahead) && v(Tok::ExtglobPattern) {
-                        l.result_symbol = Tok::ExtglobPattern as gositter::Symbol;
+                        l.result_symbol = Tok::ExtglobPattern as arborist::Symbol;
                         return true;
                     }
                 }
@@ -668,7 +668,7 @@ impl gositter::ExternalScanner for Scanner {
 
                         if l.eof() {
                             l.mark_end();
-                            l.result_symbol = Tok::VariableName as gositter::Symbol;
+                            l.result_symbol = Tok::VariableName as arborist::Symbol;
                             return true;
                         }
 
@@ -712,7 +712,7 @@ impl gositter::ExternalScanner for Scanner {
                     }
                     if v(Tok::ExtglobPattern) && iswspace(l.lookahead) {
                         l.mark_end();
-                        l.result_symbol = Tok::ExtglobPattern as gositter::Symbol;
+                        l.result_symbol = Tok::ExtglobPattern as arborist::Symbol;
                         return true;
                     }
                 }
@@ -724,12 +724,12 @@ impl gositter::ExternalScanner for Scanner {
                         if l.lookahead == c('-') {
                             l.advance(false);
                             self.push_heredoc(true);
-                            l.result_symbol = Tok::HeredocArrowDash as gositter::Symbol;
+                            l.result_symbol = Tok::HeredocArrowDash as arborist::Symbol;
                         } else if l.lookahead == c('<') || l.lookahead == c('=') {
                             return false;
                         } else {
                             self.push_heredoc(false);
-                            l.result_symbol = Tok::HeredocArrow as gositter::Symbol;
+                            l.result_symbol = Tok::HeredocArrow as arborist::Symbol;
                         }
                         return true;
                     }
@@ -773,7 +773,7 @@ impl gositter::ExternalScanner for Scanner {
                     && v(Tok::FileDescriptor)
                     && (l.lookahead == c('>') || l.lookahead == c('<'))
                 {
-                    l.result_symbol = Tok::FileDescriptor as gositter::Symbol;
+                    l.result_symbol = Tok::FileDescriptor as arborist::Symbol;
                     return true;
                 }
 
@@ -782,7 +782,7 @@ impl gositter::ExternalScanner for Scanner {
                         l.mark_end();
                         l.advance(false);
                         if l.lookahead == c('=') || l.lookahead == c(':') || v(Tok::ClosingBrace) {
-                            l.result_symbol = Tok::VariableName as gositter::Symbol;
+                            l.result_symbol = Tok::VariableName as arborist::Symbol;
                             return true;
                         }
                         return false;
@@ -799,14 +799,14 @@ impl gositter::ExternalScanner for Scanner {
                         || (l.lookahead == c('-') && v(Tok::ClosingBrace))
                     {
                         l.mark_end();
-                        l.result_symbol = Tok::VariableName as gositter::Symbol;
+                        l.result_symbol = Tok::VariableName as arborist::Symbol;
                         return true;
                     }
 
                     if l.lookahead == c('?') {
                         l.mark_end();
                         l.advance(false);
-                        l.result_symbol = Tok::VariableName as gositter::Symbol;
+                        l.result_symbol = Tok::VariableName as arborist::Symbol;
                         return iswalpha(l.lookahead);
                     }
                 }
@@ -919,7 +919,7 @@ impl gositter::ExternalScanner for Scanner {
                         } else if v(Tok::RegexNoSlash) {
                             if l.lookahead == c('/') {
                                 l.mark_end();
-                                l.result_symbol = Tok::RegexNoSlash as gositter::Symbol;
+                                l.result_symbol = Tok::RegexNoSlash as arborist::Symbol;
                                 return advanced_once;
                             }
                             if l.lookahead == c('\\') {
@@ -955,7 +955,7 @@ impl gositter::ExternalScanner for Scanner {
                                 // end $ always means regex, e.g.
                                 // 99999999$
                                 if iswspace(l.lookahead) {
-                                    l.result_symbol = Tok::RegexNoSpace as gositter::Symbol;
+                                    l.result_symbol = Tok::RegexNoSpace as arborist::Symbol;
                                     l.mark_end();
                                     return true;
                                 }
@@ -963,7 +963,7 @@ impl gositter::ExternalScanner for Scanner {
                                 let was_space = !in_single_quote && iswspace(l.lookahead);
                                 if was_space && paren_depth == 0 {
                                     l.mark_end();
-                                    l.result_symbol = Tok::RegexNoSpace as gositter::Symbol;
+                                    l.result_symbol = Tok::RegexNoSpace as arborist::Symbol;
                                     return found_non_alnumdollarunderdash;
                                 }
                                 if !iswalnum(l.lookahead)
@@ -980,11 +980,11 @@ impl gositter::ExternalScanner for Scanner {
                 }
 
                 if v(Tok::RegexNoSlash) {
-                    l.result_symbol = Tok::RegexNoSlash as gositter::Symbol;
+                    l.result_symbol = Tok::RegexNoSlash as arborist::Symbol;
                 } else if v(Tok::RegexNoSpace) {
-                    l.result_symbol = Tok::RegexNoSpace as gositter::Symbol;
+                    l.result_symbol = Tok::RegexNoSpace as arborist::Symbol;
                 } else {
-                    l.result_symbol = Tok::Regex as gositter::Symbol;
+                    l.result_symbol = Tok::Regex as arborist::Symbol;
                 }
                 if v(Tok::Regex) && !advanced_once {
                     return false;
@@ -1076,14 +1076,14 @@ impl gositter::ExternalScanner for Scanner {
                     l.mark_end();
                     l.advance(false);
                     if iswspace(l.lookahead) {
-                        l.result_symbol = Tok::ExtglobPattern as gositter::Symbol;
+                        l.result_symbol = Tok::ExtglobPattern as arborist::Symbol;
                         return was_non_alpha;
                     }
                 }
 
                 if iswspace(l.lookahead) {
                     l.mark_end();
-                    l.result_symbol = Tok::ExtglobPattern as gositter::Symbol;
+                    l.result_symbol = Tok::ExtglobPattern as arborist::Symbol;
                     self.last_glob_paren_depth = 0;
                     return true;
                 }
@@ -1092,7 +1092,7 @@ impl gositter::ExternalScanner for Scanner {
                     l.mark_end();
                     l.advance(false);
                     if l.lookahead == c('{') || l.lookahead == c('(') {
-                        l.result_symbol = Tok::ExtglobPattern as gositter::Symbol;
+                        l.result_symbol = Tok::ExtglobPattern as arborist::Symbol;
                         return true;
                     }
                 }
@@ -1100,7 +1100,7 @@ impl gositter::ExternalScanner for Scanner {
                 if l.lookahead == c('|') {
                     l.mark_end();
                     l.advance(false);
-                    l.result_symbol = Tok::ExtglobPattern as gositter::Symbol;
+                    l.result_symbol = Tok::ExtglobPattern as arborist::Symbol;
                     return true;
                 }
 
@@ -1154,7 +1154,7 @@ impl gositter::ExternalScanner for Scanner {
                         l.mark_end();
                         l.advance(false);
                         if paren_depth == 0 && bracket_depth == 0 && brace_depth == 0 {
-                            l.result_symbol = Tok::ExtglobPattern as gositter::Symbol;
+                            l.result_symbol = Tok::ExtglobPattern as arborist::Symbol;
                             return true;
                         }
                     }
@@ -1171,20 +1171,20 @@ impl gositter::ExternalScanner for Scanner {
                             }
                             l.advance(false);
                             if l.lookahead == c('(') || l.lookahead == c('{') {
-                                l.result_symbol = Tok::ExtglobPattern as gositter::Symbol;
+                                l.result_symbol = Tok::ExtglobPattern as arborist::Symbol;
                                 self.last_glob_paren_depth = paren_depth as u8; // uint32 cut to uint8
                                 return saw_non_alphadot;
                             }
                         }
                         if was_space {
                             l.mark_end();
-                            l.result_symbol = Tok::ExtglobPattern as gositter::Symbol;
+                            l.result_symbol = Tok::ExtglobPattern as arborist::Symbol;
                             self.last_glob_paren_depth = 0;
                             return saw_non_alphadot;
                         }
                         if l.lookahead == c('"') {
                             l.mark_end();
-                            l.result_symbol = Tok::ExtglobPattern as gositter::Symbol;
+                            l.result_symbol = Tok::ExtglobPattern as arborist::Symbol;
                             self.last_glob_paren_depth = 0;
                             return saw_non_alphadot;
                         }
@@ -1214,7 +1214,7 @@ impl gositter::ExternalScanner for Scanner {
                     }
                 }
 
-                l.result_symbol = Tok::ExtglobPattern as gositter::Symbol;
+                l.result_symbol = Tok::ExtglobPattern as arborist::Symbol;
                 self.last_glob_paren_depth = 0;
                 return saw_non_alphadot;
             }
@@ -1239,7 +1239,7 @@ impl gositter::ExternalScanner for Scanner {
                         || l.lookahead == c('\'')
                         || iswalnum(l.lookahead)
                     {
-                        l.result_symbol = Tok::ExpansionWord as gositter::Symbol;
+                        l.result_symbol = Tok::ExpansionWord as arborist::Symbol;
                         return advanced_once;
                     }
                     advanced_once = true;
@@ -1247,7 +1247,7 @@ impl gositter::ExternalScanner for Scanner {
 
                 if l.lookahead == c('}') {
                     l.mark_end();
-                    l.result_symbol = Tok::ExpansionWord as gositter::Symbol;
+                    l.result_symbol = Tok::ExpansionWord as arborist::Symbol;
                     return advanced_once || advance_once_space;
                 }
 
@@ -1266,7 +1266,7 @@ impl gositter::ExternalScanner for Scanner {
                                 || l.lookahead == c('\'')
                                 || iswalnum(l.lookahead)
                             {
-                                l.result_symbol = Tok::ExpansionWord as gositter::Symbol;
+                                l.result_symbol = Tok::ExpansionWord as arborist::Symbol;
                                 return advanced_once;
                             }
                             advanced_once = true;
@@ -1337,14 +1337,14 @@ impl gositter::ExternalScanner for Scanner {
                 return false;
             }
 
-            l.result_symbol = Tok::BraceStart as gositter::Symbol;
+            l.result_symbol = Tok::BraceStart as arborist::Symbol;
             return true;
         }
 
         false
     }
 
-    fn serialize(&self, buf: &mut [u8; gositter::SERIALIZATION_BUFFER_SIZE]) -> usize {
+    fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
         Scanner::serialize(self, buf)
     }
 
@@ -1358,7 +1358,7 @@ impl gositter::ExternalScanner for Scanner {
     }
 }
 
-pub(crate) fn new() -> Box<dyn gositter::ExternalScanner> {
+pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
     Box::new(Scanner::new())
 }
 
@@ -1535,7 +1535,7 @@ mod parser_tests {
     // scanner_test.go TestHeredocEndChar
     #[test]
     fn heredoc_end_char() {
-        let mut p = gositter::Parser::new();
+        let mut p = arborist::Parser::new();
         p.set_language(super::super::language()).unwrap();
         for (src, want_err) in [
             (&b"cat <<E\nx\nE\n"[..], false),
@@ -1558,13 +1558,13 @@ mod parser_tests {
     // reset_test.go TestReusedScannerSameTree
     #[test]
     fn reused_scanner_same_tree() {
-        let mut reused = gositter::Parser::new();
+        let mut reused = arborist::Parser::new();
         reused.set_language(super::super::language()).unwrap();
         for a in RESET_INPUTS {
             for b in RESET_INPUTS {
                 reused.parse(a.as_bytes()).unwrap();
                 let got = reused.parse(b.as_bytes()).unwrap().root_node().to_sexp();
-                let mut fresh = gositter::Parser::new();
+                let mut fresh = arborist::Parser::new();
                 fresh.set_language(super::super::language()).unwrap();
                 let want = fresh.parse(b.as_bytes()).unwrap().root_node().to_sexp();
                 assert_eq!(got, want, "{b:?} after {a:?}");
@@ -1573,7 +1573,7 @@ mod parser_tests {
     }
 
     /// The scanner the parser keeps for its next parse (gositter `KeptScanner`).
-    fn kept(p: &gositter::Parser) -> &Scanner {
+    fn kept(p: &arborist::Parser) -> &Scanner {
         let s: &dyn std::any::Any = p.kept_scanner().expect("kept scanner");
         s.downcast_ref::<Scanner>().expect("this grammar's scanner")
     }
@@ -1584,7 +1584,7 @@ mod parser_tests {
     #[test]
     fn reset_is_new() {
         let mut dirty = 0;
-        let mut p = gositter::Parser::new();
+        let mut p = arborist::Parser::new();
         p.set_language(super::super::language()).unwrap();
         for input in RESET_INPUTS {
             for budget in [0u32, 1] {
@@ -1615,7 +1615,7 @@ mod parser_tests {
             "cat <<A; ".repeat(20000),
             format!("cat <<{}\nbody\n", "A".repeat(2000000)),
         ] {
-            let mut p = gositter::Parser::new();
+            let mut p = arborist::Parser::new();
             p.set_language(super::super::language()).unwrap();
             p.parse(input.as_bytes());
             p.parse(b"echo hi\n");

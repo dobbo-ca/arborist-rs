@@ -3,7 +3,7 @@
 
 mod common;
 
-use gositter::{Language, Parser};
+use arborist::{Language, Parser};
 
 fn language(dir: &str) -> &'static Language {
     common::language(dir).unwrap_or_else(|| panic!("{dir} grammar"))

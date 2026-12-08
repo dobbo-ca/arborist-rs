@@ -2,7 +2,7 @@
 
 mod common;
 
-use gositter::{Node, Parser};
+use arborist::{Node, Parser};
 
 fn walk(n: Node<'_>, depth: usize, out: &mut String) {
     out.push_str(&format!(

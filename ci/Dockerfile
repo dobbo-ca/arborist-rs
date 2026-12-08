@@ -9,7 +9,7 @@ WORKDIR /src
 
 FROM toolchain AS src
 COPY . .
-# The regress goldens are committed gzipped; the tests read them unzipped (gositter-rs needs no gzip code).
+# The regress goldens are committed gzipped; the tests read them unzipped (arborist-rs needs no gzip code).
 RUN find testdata/regress -name '*.dump.gz' -exec gunzip -k {} +
 
 # /src/target mounts are sharing=private: a build that finds the cache in use gets its own copy
@@ -101,7 +101,7 @@ RUN /gen-target/release/gengrammar --lock grammars/grammars.lock --src /parsers 
 # The lex oracle (plan Task 8) against the committed lex.rs of all 21 grammars (code form). Its own
 # target dir and no cache mount, so nothing stale is reused.
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
-    CARGO_TARGET_DIR=/lex-target GRAMMAR_ORACLE=/oracle-out cargo test --locked --release -p gositter-grammars --test oracle_lex
+    CARGO_TARGET_DIR=/lex-target GRAMMAR_ORACLE=/oracle-out cargo test --locked --release -p arborist-grammars --test oracle_lex
 
 # The checks run in the build, so a red check fails the build; a rerun of the same source is a
 # BuildKit cache hit.

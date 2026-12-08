@@ -232,7 +232,7 @@ pub(crate) const CHILD_CLASS_COUNT: u32 = 165;
 
 /// errSlabFull: offsets and indexes into the slabs are 32 bits.
 pub(crate) const ERR_SLAB_FULL: &str =
-    "gositter: input needs a parser slab of more than 2^32 entries";
+    "arborist: input needs a parser slab of more than 2^32 entries";
 
 /// childClass: the class of the smallest block that holds n entries, and the size of that
 /// block.

@@ -38,9 +38,9 @@ jobs:
           target: fuzz
           load: true
           push: false
-          tags: gositter-fuzz:local
-          cache-from: type=gha,scope=gositter-rs-fuzz
-          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max,scope=gositter-rs-fuzz' || '' }}
+          tags: arborist-fuzz:local
+          cache-from: type=gha,scope=arborist-rs-fuzz
+          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max,scope=arborist-rs-fuzz' || '' }}
       # The corpus is kept between runs: restored here, copied into the container, copied back
       # out and saved, so a run goes on from where the last one stopped. One cache per target; the
       # newest is restored.
@@ -53,7 +53,7 @@ jobs:
       # Seeds: the regress sources (testdata/regress/<dir>); new inputs go to the first corpus dir.
       - run: |
           mkdir -p corpus/${{ matrix.target }}
-          docker create --name fuzz -e MAX_TOTAL_TIME -e TARGET=${{ matrix.target }} gositter-fuzz:local \
+          docker create --name fuzz -e MAX_TOTAL_TIME -e TARGET=${{ matrix.target }} arborist-fuzz:local \
             sh -c 'cargo +nightly fuzz run $TARGET fuzz/corpus/$TARGET testdata/regress/* -- -max_total_time=$MAX_TOTAL_TIME -timeout=20 -rss_limit_mb=2048'
           docker cp corpus fuzz:/src/fuzz/
           docker start -a fuzz

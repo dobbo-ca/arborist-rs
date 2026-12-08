@@ -314,7 +314,7 @@ fn scan_missing_tokens(lang: &Language, state: StateId) -> Vec<MissingToken> {
 impl Parser {
     /// The language of the parse. Only called while one is set.
     fn lang(&self) -> &'static Language {
-        self.language.expect("gositter: no language")
+        self.language.expect("arborist: no language")
     }
 
     // SYM_NAME
@@ -486,7 +486,7 @@ impl Parser {
         let scanner = self
             .external_scanner
             .as_ref()
-            .expect("gositter: no scanner");
+            .expect("arborist: no scanner");
         scanner.serialize(&mut self.scanner_buf) as u32
     }
 
@@ -500,7 +500,7 @@ impl Parser {
         }
         self.external_scanner
             .as_mut()
-            .expect("gositter: no scanner")
+            .expect("arborist: no scanner")
             .deserialize(data);
     }
 
@@ -514,7 +514,7 @@ impl Parser {
             .extend((start..start + len).map(|i| states.get(i)));
         self.external_scanner
             .as_mut()
-            .expect("gositter: no scanner")
+            .expect("arborist: no scanner")
             .scan(lexer, &self.valid_external_tokens)
     }
 
@@ -2219,7 +2219,7 @@ impl std::fmt::Display for LanguageError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "gositter: incompatible language ABI version {}",
+            "arborist: incompatible language ABI version {}",
             self.abi_version
         )
     }
@@ -2316,7 +2316,7 @@ impl Parser {
     /// a second parse does not compile (`tree_does_not_outlive_parse`):
     ///
     /// ```compile_fail,E0499
-    /// let mut p = gositter::Parser::new();
+    /// let mut p = arborist::Parser::new();
     /// let root = p.parse(b"x").unwrap().root_node();
     /// p.parse(b"y");
     /// let _ = root.kind();

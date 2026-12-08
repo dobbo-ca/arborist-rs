@@ -5,7 +5,7 @@ C runtime through it:
 
 1. **The C goldens.** `testdata/regress/<dir>/` holds 1,423 cases in 21 grammars: a source file and
    `<file>.dump.gz`, the dump the C runtime gave for it (gositter `oracle dump-c`). They are copied from
-   gositter `testdata/regress` and committed gzipped; CI unzips them before the tests run, so gositter-rs
+   gositter `testdata/regress` and committed gzipped; CI unzips them before the tests run, so arborist-rs
    needs no gzip code. The dump format is gositter's `internal/treedump`, ported in `treedump/`.
 2. **The Go dump tool** (plan Task 12): a pure-Go `gsdump`, built with `CGO_ENABLED=0` inside a copy of the
    gositter v0.2.0 module, writes dumps, LOG lines, stall counts and quoted kind names for the regress
@@ -185,8 +185,8 @@ Decision: **code form** (`lex` and `lex_keywords` as `loop { match state { ... }
 `lto = "fat"`, `codegen-units = 1` (the root `Cargo.toml` `[profile.release]`; no per-package override).
 
 Measured by the `lexbench` dispatch runs on branch `port-lexform-5f3b`
-([43435425589](https://github.com/dobbo-ca/gositter-rs/actions/runs/43435425589) and
-[43449978559](https://github.com/dobbo-ca/gositter-rs/actions/runs/43449978559)): the mock byte lexer from
+([43435425589](https://github.com/dobbo-ca/arborist-rs/actions/runs/43435425589) and
+[43449978559](https://github.com/dobbo-ca/arborist-rs/actions/runs/43449978559)): the mock byte lexer from
 lex state 0 over gositter v0.2.0 `testdata/regress`, 20 rounds of at least 50 ms each, median MB/s, release
 profile with `lto = "fat"` and `codegen-units = 1` unless noted. Token counts are equal in both forms.
 

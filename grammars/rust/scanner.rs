@@ -1,7 +1,7 @@
 //! Port of gositter `grammars/rust/scanner.go` (tree-sitter-rust v0.24.2 `src/scanner.c`): the
 //! scanner state, `serialize`, `deserialize` and `scan`.
 
-use gositter::{Lexer, Symbol};
+use arborist::{Lexer, Symbol};
 
 /// enum TokenType
 #[derive(Clone, Copy)]
@@ -397,12 +397,12 @@ impl Scanner {
     }
 }
 
-impl gositter::ExternalScanner for Scanner {
-    fn scan(&mut self, lexer: &mut gositter::Lexer<'_>, valid_symbols: &[bool]) -> bool {
+impl arborist::ExternalScanner for Scanner {
+    fn scan(&mut self, lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> bool {
         Scanner::scan(self, lexer, valid_symbols)
     }
 
-    fn serialize(&self, buf: &mut [u8; gositter::SERIALIZATION_BUFFER_SIZE]) -> usize {
+    fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
         Scanner::serialize(self, buf)
     }
 
@@ -411,7 +411,7 @@ impl gositter::ExternalScanner for Scanner {
     }
 }
 
-pub(crate) fn new() -> Box<dyn gositter::ExternalScanner> {
+pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
     Box::new(Scanner::new())
 }
 

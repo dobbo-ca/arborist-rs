@@ -24,10 +24,10 @@ jobs:
           target: bench
           load: true
           push: false
-          tags: gositter-bench:local
-          cache-from: type=gha,scope=gositter-rs-bench
-          cache-to: type=gha,mode=max,scope=gositter-rs-bench
+          tags: arborist-bench:local
+          cache-from: type=gha,scope=arborist-rs-bench
+          cache-to: type=gha,mode=max,scope=arborist-rs-bench
       # docker run, not a RUN layer: a BuildKit cache hit would skip the timing.
       - run: |
           { echo '### Parse time, ms per MB of source (lower is better)'; echo
-            docker run --rm gositter-bench:local sh parity/bench.sh; } | tee -a "$GITHUB_STEP_SUMMARY"
+            docker run --rm arborist-bench:local sh parity/bench.sh; } | tee -a "$GITHUB_STEP_SUMMARY"

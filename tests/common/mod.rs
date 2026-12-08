@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use gositter::Language;
+use arborist::Language;
 
 /// The directories under `testdata/regress`, as gositter `regress_test.go:39-61`.
 pub const DIRS: [&str; 21] = [
@@ -31,31 +31,31 @@ pub const DIRS: [&str; 21] = [
     "zig",
 ];
 
-/// The language of a regress directory: `None` until its grammar is in gositter-grammars
+/// The language of a regress directory: `None` until its grammar is in arborist-grammars
 /// (plan Task 15 adds each one as it lands).
 pub fn language(dir: &str) -> Option<&'static Language> {
     match dir {
-        "bash" => Some(gositter_grammars::bash::language()),
-        "c" => Some(gositter_grammars::c::language()),
-        "c-sharp" => Some(gositter_grammars::csharp::language()),
-        "cpp" => Some(gositter_grammars::cpp::language()),
-        "go" => Some(gositter_grammars::golang::language()),
-        "hcl" => Some(gositter_grammars::hcl::language()),
-        "java" => Some(gositter_grammars::java::language()),
-        "javascript" => Some(gositter_grammars::javascript::language()),
-        "json" => Some(gositter_grammars::json::language()),
-        "julia" => Some(gositter_grammars::julia::language()),
-        "kotlin" => Some(gositter_grammars::kotlin::language()),
-        "lua" => Some(gositter_grammars::lua::language()),
-        "php" => Some(gositter_grammars::php::language()),
-        "python" => Some(gositter_grammars::python::language()),
-        "ruby" => Some(gositter_grammars::ruby::language()),
-        "rust" => Some(gositter_grammars::rust::language()),
-        "scala" => Some(gositter_grammars::scala::language()),
-        "tsx" => Some(gositter_grammars::tsx::language()),
-        "typescript" => Some(gositter_grammars::typescript::language()),
-        "verilog" => Some(gositter_grammars::verilog::language()),
-        "zig" => Some(gositter_grammars::zig::language()),
+        "bash" => Some(arborist_grammars::bash::language()),
+        "c" => Some(arborist_grammars::c::language()),
+        "c-sharp" => Some(arborist_grammars::csharp::language()),
+        "cpp" => Some(arborist_grammars::cpp::language()),
+        "go" => Some(arborist_grammars::golang::language()),
+        "hcl" => Some(arborist_grammars::hcl::language()),
+        "java" => Some(arborist_grammars::java::language()),
+        "javascript" => Some(arborist_grammars::javascript::language()),
+        "json" => Some(arborist_grammars::json::language()),
+        "julia" => Some(arborist_grammars::julia::language()),
+        "kotlin" => Some(arborist_grammars::kotlin::language()),
+        "lua" => Some(arborist_grammars::lua::language()),
+        "php" => Some(arborist_grammars::php::language()),
+        "python" => Some(arborist_grammars::python::language()),
+        "ruby" => Some(arborist_grammars::ruby::language()),
+        "rust" => Some(arborist_grammars::rust::language()),
+        "scala" => Some(arborist_grammars::scala::language()),
+        "tsx" => Some(arborist_grammars::tsx::language()),
+        "typescript" => Some(arborist_grammars::typescript::language()),
+        "verilog" => Some(arborist_grammars::verilog::language()),
+        "zig" => Some(arborist_grammars::zig::language()),
         _ => None,
     }
 }

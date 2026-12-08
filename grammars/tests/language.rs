@@ -1,7 +1,7 @@
 //! The json `language()` as generated: counts, names, and the (state, terminal) lookups of gositter
 //! `cmd/gengrammar/check/main.go`, each of which must land on a parse action header.
 
-use gositter_grammars::json::{self, SYMBOL_NAMES};
+use arborist_grammars::json::{self, SYMBOL_NAMES};
 
 #[test]
 fn json_language_tables() {
@@ -26,7 +26,7 @@ fn json_language_tables() {
 }
 
 /// ts_language_lookup, small states as `scanSmall` of gositter language.go.
-fn lookup(t: &gositter::LanguageTables, state: u32, symbol: u32) -> u16 {
+fn lookup(t: &arborist::LanguageTables, state: u32, symbol: u32) -> u16 {
     if state < t.large_state_count {
         return t
             .parse_table

@@ -1,17 +1,17 @@
 [package]
-name = "gositter-grammars"
+name = "arborist-grammars"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
-description = "The 21 gositter grammars: generated tables and lexers, hand-ported external scanners."
+description = "The 21 arborist grammars: generated tables and lexers, hand-ported external scanners."
 publish = false
 
 [lib]
 path = "lib.rs"
 
 [dependencies]
-gositter = { path = ".." }
+arborist = { path = ".." }
 
 [lints.rust]
 unsafe_code = "forbid"

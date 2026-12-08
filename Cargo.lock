@@ -3,27 +3,27 @@
 version = 4
 
 [[package]]
+name = "arborist"
+version = "0.1.0"
+dependencies = [
+ "arborist-grammars",
+ "arborist-treedump",
+]
+
+[[package]]
+name = "arborist-grammars"
+version = "0.1.0"
+dependencies = [
+ "arborist",
+]
+
+[[package]]
+name = "arborist-treedump"
+version = "0.1.0"
+dependencies = [
+ "arborist",
+]
+
+[[package]]
 name = "gengrammar"
 version = "0.1.0"
-
-[[package]]
-name = "gositter"
-version = "0.1.0"
-dependencies = [
- "gositter-grammars",
- "gositter-treedump",
-]
-
-[[package]]
-name = "gositter-grammars"
-version = "0.1.0"
-dependencies = [
- "gositter",
-]
-
-[[package]]
-name = "gositter-treedump"
-version = "0.1.0"
-dependencies = [
- "gositter",
-]

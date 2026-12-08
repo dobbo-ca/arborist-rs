@@ -4,7 +4,7 @@
 //! single advances do.
 #![allow(dead_code)] // each test crate uses part of it
 
-use gositter_grammars::lex::LexOps;
+use arborist_grammars::lex::LexOps;
 use std::rc::Rc;
 
 const PRIME: u64 = 1099511628211;
