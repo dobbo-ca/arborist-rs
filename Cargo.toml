@@ -1,5 +1,5 @@
 [package]
-name = "gositter"
+name = "arborist"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
@@ -10,8 +10,8 @@ publish = false
 [dependencies]
 
 [dev-dependencies]
-gositter-grammars = { path = "grammars" }
-gositter-treedump = { path = "treedump" }
+arborist-grammars = { path = "grammars" }
+arborist-treedump = { path = "treedump" }
 
 [lints.rust]
 unsafe_code = "deny"
@@ -21,7 +21,7 @@ unsafe_code = "deny"
 lto = "fat"
 codegen-units = 1
 
-# gengrammar (parser.c -> tables) and gositter-grammars (21 grammars) are owned by the grammar
+# gengrammar (parser.c -> tables) and arborist-grammars (21 grammars) are owned by the grammar
 # stream; see docs/superpowers/plans/2026-11-13-grammars.md.
 [workspace]
 members = [".", "gengrammar", "grammars", "treedump"]

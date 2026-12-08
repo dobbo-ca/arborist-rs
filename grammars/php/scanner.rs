@@ -127,7 +127,7 @@ impl Scanner {
 }
 
 /// `scan_whitespace`
-fn scan_whitespace(lexer: &mut gositter::Lexer<'_>) -> bool {
+fn scan_whitespace(lexer: &mut arborist::Lexer<'_>) -> bool {
     loop {
         while iswspace(lexer.lookahead) {
             lexer.advance(false);
@@ -151,12 +151,12 @@ fn scan_whitespace(lexer: &mut gositter::Lexer<'_>) -> bool {
 }
 
 /// `is_valid_name_char`
-fn is_valid_name_char(lexer: &gositter::Lexer<'_>) -> bool {
+fn is_valid_name_char(lexer: &arborist::Lexer<'_>) -> bool {
     iswalnum(lexer.lookahead) || lexer.lookahead == '_' as i32 || lexer.lookahead >= 0x80
 }
 
 /// `is_escapable_sequence`
-fn is_escapable_sequence(lexer: &mut gositter::Lexer<'_>) -> bool {
+fn is_escapable_sequence(lexer: &mut arborist::Lexer<'_>) -> bool {
     let letter = lexer.lookahead;
 
     if matches!(
@@ -182,7 +182,7 @@ fn is_escapable_sequence(lexer: &mut gositter::Lexer<'_>) -> bool {
 }
 
 /// `scan_heredoc_word`
-fn scan_heredoc_word(lexer: &mut gositter::Lexer<'_>) -> Vec<i32> {
+fn scan_heredoc_word(lexer: &mut arborist::Lexer<'_>) -> Vec<i32> {
     let mut result = Vec::new();
 
     while is_valid_name_char(lexer) {
@@ -200,7 +200,7 @@ fn is_tag_terminator(c: i32) -> bool {
 
 impl Scanner {
     /// `scan_nowdoc_string`
-    fn scan_nowdoc_string(&self, lexer: &mut gositter::Lexer<'_>) -> bool {
+    fn scan_nowdoc_string(&self, lexer: &mut arborist::Lexer<'_>) -> bool {
         let mut has_consumed_content = false;
         if self.heredocs.is_empty() {
             return false;
@@ -266,7 +266,7 @@ impl Scanner {
     /// `scan_encapsed_part_string`
     fn scan_encapsed_part_string(
         &self,
-        lexer: &mut gositter::Lexer<'_>,
+        lexer: &mut arborist::Lexer<'_>,
         mut is_after_variable: bool,
         is_heredoc: bool,
         is_execution_string: bool,
@@ -416,9 +416,9 @@ impl Scanner {
     }
 }
 
-impl gositter::ExternalScanner for Scanner {
+impl arborist::ExternalScanner for Scanner {
     /// `scan`
-    fn scan(&mut self, lexer: &mut gositter::Lexer<'_>, valid_symbols: &[bool]) -> bool {
+    fn scan(&mut self, lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> bool {
         let v = |t: u16| valid_symbols[t as usize];
         let is_error_recovery = v(tok::SENTINEL_ERROR);
 
@@ -532,7 +532,7 @@ impl gositter::ExternalScanner for Scanner {
         false
     }
 
-    fn serialize(&self, buf: &mut [u8; gositter::SERIALIZATION_BUFFER_SIZE]) -> usize {
+    fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
         Scanner::serialize(self, buf)
     }
 
@@ -541,7 +541,7 @@ impl gositter::ExternalScanner for Scanner {
     }
 }
 
-pub(crate) fn new() -> Box<dyn gositter::ExternalScanner> {
+pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
     Box::new(Scanner::new())
 }
 

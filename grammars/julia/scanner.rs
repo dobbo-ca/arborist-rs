@@ -24,15 +24,15 @@ const TOK_END_STR: usize = 15;
 
 // scan_content
 fn scan_content(
-    lexer: &mut gositter::Lexer<'_>,
-    content_symbol: gositter::Symbol,
+    lexer: &mut arborist::Lexer<'_>,
+    content_symbol: arborist::Symbol,
     end_char: i32,
     n_delim: u32,
     interp: bool,
 ) -> bool {
-    let mut end_symbol = TOK_END_CMD as gositter::Symbol;
+    let mut end_symbol = TOK_END_CMD as arborist::Symbol;
     if end_char == '"' as i32 {
-        end_symbol = TOK_END_STR as gositter::Symbol;
+        end_symbol = TOK_END_STR as arborist::Symbol;
     }
     let mut has_content = false;
     loop {
@@ -79,7 +79,7 @@ fn scan_content(
 }
 
 // scan_block_comment
-fn scan_block_comment(lexer: &mut gositter::Lexer<'_>) -> bool {
+fn scan_block_comment(lexer: &mut arborist::Lexer<'_>) -> bool {
     // The first `#=` is scanned by the generated lexer.
     let mut after_eq = false;
     let mut nesting_depth = 1u32;
@@ -95,7 +95,7 @@ fn scan_block_comment(lexer: &mut gositter::Lexer<'_>) -> bool {
                     after_eq = false;
                     nesting_depth -= 1;
                     if nesting_depth == 0 {
-                        lexer.result_symbol = TOK_BLOCK_COMMENT_REST as gositter::Symbol;
+                        lexer.result_symbol = TOK_BLOCK_COMMENT_REST as arborist::Symbol;
                         return true;
                     }
                 } else {
@@ -130,23 +130,23 @@ impl Scanner {
     pub fn deserialize(&mut self, _buf: &[u8]) {}
 }
 
-impl gositter::ExternalScanner for Scanner {
+impl arborist::ExternalScanner for Scanner {
     // tree_sitter_julia_external_scanner_scan
-    fn scan(&mut self, lexer: &mut gositter::Lexer<'_>, valid_symbols: &[bool]) -> bool {
+    fn scan(&mut self, lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> bool {
         if valid_symbols[TOK_IMMEDIATE_PAREN] && lexer.lookahead == '(' as i32 {
-            lexer.result_symbol = TOK_IMMEDIATE_PAREN as gositter::Symbol;
+            lexer.result_symbol = TOK_IMMEDIATE_PAREN as arborist::Symbol;
             return true;
         } else if valid_symbols[TOK_IMMEDIATE_BRACKET] && lexer.lookahead == '[' as i32 {
-            lexer.result_symbol = TOK_IMMEDIATE_BRACKET as gositter::Symbol;
+            lexer.result_symbol = TOK_IMMEDIATE_BRACKET as arborist::Symbol;
             return true;
         } else if valid_symbols[TOK_IMMEDIATE_BRACE] && lexer.lookahead == '{' as i32 {
-            lexer.result_symbol = TOK_IMMEDIATE_BRACE as gositter::Symbol;
+            lexer.result_symbol = TOK_IMMEDIATE_BRACE as arborist::Symbol;
             return true;
         } else if valid_symbols[TOK_IMMEDIATE_STRING_START] && lexer.lookahead == '"' as i32 {
-            lexer.result_symbol = TOK_IMMEDIATE_STRING_START as gositter::Symbol;
+            lexer.result_symbol = TOK_IMMEDIATE_STRING_START as arborist::Symbol;
             return true;
         } else if valid_symbols[TOK_IMMEDIATE_COMMAND_START] && lexer.lookahead == '`' as i32 {
-            lexer.result_symbol = TOK_IMMEDIATE_COMMAND_START as gositter::Symbol;
+            lexer.result_symbol = TOK_IMMEDIATE_COMMAND_START as arborist::Symbol;
             return true;
         }
 
@@ -159,7 +159,7 @@ impl gositter::ExternalScanner for Scanner {
         if valid_symbols[TOK_CONTENT_STR1]
             && scan_content(
                 lexer,
-                TOK_CONTENT_STR1 as gositter::Symbol,
+                TOK_CONTENT_STR1 as arborist::Symbol,
                 '"' as i32,
                 1,
                 true,
@@ -170,7 +170,7 @@ impl gositter::ExternalScanner for Scanner {
         if valid_symbols[TOK_CONTENT_STR3]
             && scan_content(
                 lexer,
-                TOK_CONTENT_STR3 as gositter::Symbol,
+                TOK_CONTENT_STR3 as arborist::Symbol,
                 '"' as i32,
                 3,
                 true,
@@ -181,7 +181,7 @@ impl gositter::ExternalScanner for Scanner {
         if valid_symbols[TOK_CONTENT_CMD1]
             && scan_content(
                 lexer,
-                TOK_CONTENT_CMD1 as gositter::Symbol,
+                TOK_CONTENT_CMD1 as arborist::Symbol,
                 '`' as i32,
                 1,
                 true,
@@ -192,7 +192,7 @@ impl gositter::ExternalScanner for Scanner {
         if valid_symbols[TOK_CONTENT_CMD3]
             && scan_content(
                 lexer,
-                TOK_CONTENT_CMD3 as gositter::Symbol,
+                TOK_CONTENT_CMD3 as arborist::Symbol,
                 '`' as i32,
                 3,
                 true,
@@ -203,7 +203,7 @@ impl gositter::ExternalScanner for Scanner {
         if valid_symbols[TOK_CONTENT_STR1_RAW]
             && scan_content(
                 lexer,
-                TOK_CONTENT_STR1_RAW as gositter::Symbol,
+                TOK_CONTENT_STR1_RAW as arborist::Symbol,
                 '"' as i32,
                 1,
                 false,
@@ -214,7 +214,7 @@ impl gositter::ExternalScanner for Scanner {
         if valid_symbols[TOK_CONTENT_STR3_RAW]
             && scan_content(
                 lexer,
-                TOK_CONTENT_STR3_RAW as gositter::Symbol,
+                TOK_CONTENT_STR3_RAW as arborist::Symbol,
                 '"' as i32,
                 3,
                 false,
@@ -225,7 +225,7 @@ impl gositter::ExternalScanner for Scanner {
         if valid_symbols[TOK_CONTENT_CMD1_RAW]
             && scan_content(
                 lexer,
-                TOK_CONTENT_CMD1_RAW as gositter::Symbol,
+                TOK_CONTENT_CMD1_RAW as arborist::Symbol,
                 '`' as i32,
                 1,
                 false,
@@ -236,7 +236,7 @@ impl gositter::ExternalScanner for Scanner {
         if valid_symbols[TOK_CONTENT_CMD3_RAW]
             && scan_content(
                 lexer,
-                TOK_CONTENT_CMD3_RAW as gositter::Symbol,
+                TOK_CONTENT_CMD3_RAW as arborist::Symbol,
                 '`' as i32,
                 3,
                 false,
@@ -248,7 +248,7 @@ impl gositter::ExternalScanner for Scanner {
         false
     }
 
-    fn serialize(&self, buf: &mut [u8; gositter::SERIALIZATION_BUFFER_SIZE]) -> usize {
+    fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
         Scanner::serialize(self, buf)
     }
 
@@ -257,7 +257,7 @@ impl gositter::ExternalScanner for Scanner {
     }
 }
 
-pub(crate) fn new() -> Box<dyn gositter::ExternalScanner> {
+pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
     Box::new(Scanner::new())
 }
 
@@ -300,7 +300,7 @@ mod parser_tests {
     // scanner_test.go TestParseScannerTokens
     #[test]
     fn parse_scanner_tokens() {
-        let mut p = gositter::Parser::new();
+        let mut p = arborist::Parser::new();
         p.set_language(super::super::language()).unwrap();
         let src = "#= a #= b =# c =#\nf(x) = \"a$(x)b\" * raw\"\\\"q\" * `ls $x` * \"\"\"t \"u\" \"\"\"\n";
         let tree = p.parse(src.as_bytes()).unwrap();

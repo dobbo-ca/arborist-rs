@@ -21,30 +21,30 @@ fn language_emitted() {
     for pair in [
         "#[rustfmt::skip]\nmod lex;",
         "#[rustfmt::skip]\nmod scanner;",
-        "fn lex_main(l: &mut gositter::Lexer<'_>, state: u16) -> bool {\n    lex::lex(l, state)\n}",
+        "fn lex_main(l: &mut arborist::Lexer<'_>, state: u16) -> bool {\n    lex::lex(l, state)\n}",
     ] {
         assert!(t.contains(pair), "missing {pair:?} in\n{t}");
     }
     for line in [
         "const TABLES: &[u8] = include_bytes!(\"tables.bin\");",
-        "static LANGUAGE: gositter::Language = gositter::Language::new(gositter::LanguageTables {",
+        "static LANGUAGE: arborist::Language = arborist::Language::new(arborist::LanguageTables {",
         "    abi_version: COUNTS.abi_version,",
         "    state_count: COUNTS.state_count,",
         "    max_alias_sequence_length: COUNTS.max_alias_sequence_length,",
-        "    parse_table: gositter::U16s::at(TABLES, TS_PARSE_TABLE.0, TS_PARSE_TABLE.1),",
-        "    small_parse_table_map: gositter::U32s::at(TABLES, TS_SMALL_PARSE_TABLE_MAP.0, TS_SMALL_PARSE_TABLE_MAP.1),",
-        "    parse_actions: gositter::ParseActions::at(TABLES, TS_PARSE_ACTIONS.0, TS_PARSE_ACTIONS.1),",
+        "    parse_table: arborist::U16s::at(TABLES, TS_PARSE_TABLE.0, TS_PARSE_TABLE.1),",
+        "    small_parse_table_map: arborist::U32s::at(TABLES, TS_SMALL_PARSE_TABLE_MAP.0, TS_SMALL_PARSE_TABLE_MAP.1),",
+        "    parse_actions: arborist::ParseActions::at(TABLES, TS_PARSE_ACTIONS.0, TS_PARSE_ACTIONS.1),",
         "    symbol_names: SYMBOL_NAMES,",
         "    field_names: FIELD_NAMES,",
-        "    supertype_symbols: gositter::U16s::EMPTY,",
+        "    supertype_symbols: arborist::U16s::EMPTY,",
         "    lex_fn: lex_main,",
         "    keyword_lex_fn: None,",
-        "        states: gositter::Bools::at(TABLES, TS_EXTERNAL_SCANNER_STATES.0, TS_EXTERNAL_SCANNER_STATES.1),",
+        "        states: arborist::Bools::at(TABLES, TS_EXTERNAL_SCANNER_STATES.0, TS_EXTERNAL_SCANNER_STATES.1),",
         "        create: Some(scanner::new),",
         "    name: \"mini\",",
-        "    metadata: gositter::LanguageMetadata { major_version: 0, minor_version: 1, patch_version: 2 },",
+        "    metadata: arborist::LanguageMetadata { major_version: 0, minor_version: 1, patch_version: 2 },",
         "});",
-        "pub fn language() -> &'static gositter::Language {",
+        "pub fn language() -> &'static arborist::Language {",
         "    &LANGUAGE",
     ] {
         has_line(&t, line);

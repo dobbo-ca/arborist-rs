@@ -5,9 +5,9 @@ pub mod common;
 
 use std::sync::OnceLock;
 
-use gositter::{Language, Parser};
+use arborist::{Language, Parser};
 
-/// The grammars gositter-grammars has today, in `common::DIRS` order.
+/// The grammars arborist-grammars has today, in `common::DIRS` order.
 pub fn languages() -> &'static [&'static Language] {
     static L: OnceLock<Vec<&'static Language>> = OnceLock::new();
     L.get_or_init(|| {
@@ -19,10 +19,10 @@ pub fn languages() -> &'static [&'static Language] {
 }
 
 /// The treedump of a tree of `l` for `src` (fields as the regress runner).
-pub fn dump_tree(tree: &gositter::Tree, l: &'static Language, src: &[u8]) -> Vec<u8> {
+pub fn dump_tree(tree: &arborist::Tree, l: &'static Language, src: &[u8]) -> Vec<u8> {
     let fields: &[&str] = l.tables.field_names.get(1..).unwrap_or_default();
     let mut out = Vec::new();
-    gositter_treedump::dump(&mut out, tree.root_node(), fields, src);
+    arborist_treedump::dump(&mut out, tree.root_node(), fields, src);
     out
 }
 

@@ -141,7 +141,7 @@ const STRING_MODE_RAW: u8 = 2;
 
 /// `scan_string_content`
 fn scan_string_content(
-    lexer: &mut gositter::Lexer<'_>,
+    lexer: &mut arborist::Lexer<'_>,
     is_multiline: bool,
     string_mode: u8,
 ) -> bool {
@@ -212,7 +212,7 @@ fn scan_string_content(
 }
 
 /// `detect_comment_start`
-fn detect_comment_start(lexer: &mut gositter::Lexer<'_>) -> bool {
+fn detect_comment_start(lexer: &mut arborist::Lexer<'_>) -> bool {
     lexer.mark_end();
     // Comments should not affect indentation.
     if lexer.lookahead == '/' as i32 {
@@ -225,7 +225,7 @@ fn detect_comment_start(lexer: &mut gositter::Lexer<'_>) -> bool {
 }
 
 /// `scan_word`
-fn scan_word(lexer: &mut gositter::Lexer<'_>, word: &str) -> bool {
+fn scan_word(lexer: &mut arborist::Lexer<'_>, word: &str) -> bool {
     for &b in word.as_bytes() {
         if lexer.lookahead != b as i32 {
             return false;
@@ -235,9 +235,9 @@ fn scan_word(lexer: &mut gositter::Lexer<'_>, word: &str) -> bool {
     !iswalnum(lexer.lookahead)
 }
 
-impl gositter::ExternalScanner for Scanner {
+impl arborist::ExternalScanner for Scanner {
     /// `Scan`
-    fn scan(&mut self, lexer: &mut gositter::Lexer<'_>, valid_symbols: &[bool]) -> bool {
+    fn scan(&mut self, lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> bool {
         let v = |t: u16| valid_symbols[t as usize];
         let prev = self.indents.last().copied().unwrap_or(-1);
         let mut newline_count = 0i16;
@@ -504,7 +504,7 @@ impl gositter::ExternalScanner for Scanner {
         false
     }
 
-    fn serialize(&self, buf: &mut [u8; gositter::SERIALIZATION_BUFFER_SIZE]) -> usize {
+    fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
         Scanner::serialize(self, buf)
     }
 
@@ -513,7 +513,7 @@ impl gositter::ExternalScanner for Scanner {
     }
 }
 
-pub(crate) fn new() -> Box<dyn gositter::ExternalScanner> {
+pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
     Box::new(Scanner::new())
 }
 

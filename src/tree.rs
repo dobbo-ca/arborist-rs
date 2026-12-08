@@ -53,6 +53,6 @@ impl Tree {
 
     /// ts_tree_language
     pub fn language(&self) -> &'static Language {
-        self.language.expect("gositter: tree has no language")
+        self.language.expect("arborist: tree has no language")
     }
 }

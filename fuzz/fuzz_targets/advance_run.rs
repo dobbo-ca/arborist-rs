@@ -6,7 +6,7 @@ use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
     if let Some((h, src)) = data.split_first_chunk::<3>() {
-        assert!(gositter::advance_run_matches_reference(
+        assert!(arborist::advance_run_matches_reference(
             src,
             h[0],
             h[1],

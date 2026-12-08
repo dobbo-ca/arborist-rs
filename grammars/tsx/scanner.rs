@@ -34,8 +34,8 @@ fn iswdigit(c: i32) -> bool {
 }
 
 // scan_template_chars
-fn scan_template_chars(lexer: &mut gositter::Lexer<'_>) -> bool {
-    lexer.result_symbol = TOK_TEMPLATE_CHARS as gositter::Symbol;
+fn scan_template_chars(lexer: &mut arborist::Lexer<'_>) -> bool {
+    lexer.result_symbol = TOK_TEMPLATE_CHARS as arborist::Symbol;
     let mut has_content = false;
     loop {
         lexer.mark_end();
@@ -57,7 +57,7 @@ fn scan_template_chars(lexer: &mut gositter::Lexer<'_>) -> bool {
 
 // scan_whitespace_and_comments
 fn scan_whitespace_and_comments(
-    lexer: &mut gositter::Lexer<'_>,
+    lexer: &mut arborist::Lexer<'_>,
     scanned_comment: &mut bool,
 ) -> bool {
     loop {
@@ -98,11 +98,11 @@ fn scan_whitespace_and_comments(
 
 // scan_automatic_semicolon
 fn scan_automatic_semicolon(
-    lexer: &mut gositter::Lexer<'_>,
+    lexer: &mut arborist::Lexer<'_>,
     valid_symbols: &[bool],
     scanned_comment: &mut bool,
 ) -> bool {
-    lexer.result_symbol = TOK_AUTOMATIC_SEMICOLON as gositter::Symbol;
+    lexer.result_symbol = TOK_AUTOMATIC_SEMICOLON as arborist::Symbol;
     lexer.mark_end();
 
     loop {
@@ -204,7 +204,7 @@ fn scan_automatic_semicolon(
 }
 
 // scan_ternary_qmark
-fn scan_ternary_qmark(lexer: &mut gositter::Lexer<'_>) -> bool {
+fn scan_ternary_qmark(lexer: &mut arborist::Lexer<'_>) -> bool {
     while iswspace(lexer.lookahead) {
         lexer.advance(true);
     }
@@ -218,7 +218,7 @@ fn scan_ternary_qmark(lexer: &mut gositter::Lexer<'_>) -> bool {
         }
 
         lexer.mark_end();
-        lexer.result_symbol = TOK_TERNARY_QMARK as gositter::Symbol;
+        lexer.result_symbol = TOK_TERNARY_QMARK as arborist::Symbol;
 
         // Optional parameters have ?: with whitespace allowed between.
         while iswspace(lexer.lookahead) {
@@ -242,7 +242,7 @@ fn scan_ternary_qmark(lexer: &mut gositter::Lexer<'_>) -> bool {
 }
 
 // scan_closing_comment
-fn scan_closing_comment(lexer: &mut gositter::Lexer<'_>) -> bool {
+fn scan_closing_comment(lexer: &mut arborist::Lexer<'_>) -> bool {
     while iswspace(lexer.lookahead) || lexer.lookahead == 0x2028 || lexer.lookahead == 0x2029 {
         lexer.advance(true);
     }
@@ -276,14 +276,14 @@ fn scan_closing_comment(lexer: &mut gositter::Lexer<'_>) -> bool {
         lexer.advance(false);
     }
 
-    lexer.result_symbol = TOK_HTML_COMMENT as gositter::Symbol;
+    lexer.result_symbol = TOK_HTML_COMMENT as arborist::Symbol;
     lexer.mark_end();
 
     true
 }
 
 // scan_jsx_text
-fn scan_jsx_text(lexer: &mut gositter::Lexer<'_>) -> bool {
+fn scan_jsx_text(lexer: &mut arborist::Lexer<'_>) -> bool {
     // saw_text: any non-whitespace, or whitespace that is not a newline and
     // does not directly follow one.
     let mut saw_text = false;
@@ -310,7 +310,7 @@ fn scan_jsx_text(lexer: &mut gositter::Lexer<'_>) -> bool {
         lexer.advance(false);
     }
 
-    lexer.result_symbol = TOK_JSX_TEXT as gositter::Symbol;
+    lexer.result_symbol = TOK_JSX_TEXT as arborist::Symbol;
     saw_text
 }
 
@@ -329,9 +329,9 @@ impl Scanner {
     pub fn deserialize(&mut self, _buf: &[u8]) {}
 }
 
-impl gositter::ExternalScanner for Scanner {
+impl arborist::ExternalScanner for Scanner {
     // external_scanner_scan (tree_sitter_tsx_external_scanner_scan)
-    fn scan(&mut self, lexer: &mut gositter::Lexer<'_>, valid_symbols: &[bool]) -> bool {
+    fn scan(&mut self, lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> bool {
         if valid_symbols[TOK_TEMPLATE_CHARS] {
             if valid_symbols[TOK_AUTOMATIC_SEMICOLON] {
                 return false;
@@ -372,7 +372,7 @@ impl gositter::ExternalScanner for Scanner {
         false
     }
 
-    fn serialize(&self, buf: &mut [u8; gositter::SERIALIZATION_BUFFER_SIZE]) -> usize {
+    fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
         Scanner::serialize(self, buf)
     }
 
@@ -381,7 +381,7 @@ impl gositter::ExternalScanner for Scanner {
     }
 }
 
-pub(crate) fn new() -> Box<dyn gositter::ExternalScanner> {
+pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
     Box::new(Scanner::new())
 }
 
@@ -425,7 +425,7 @@ mod parser_tests {
     // scanner_test.go TestParse
     #[test]
     fn parse() {
-        let mut p = gositter::Parser::new();
+        let mut p = arborist::Parser::new();
         p.set_language(super::super::language()).unwrap();
         assert!(
             super::super::language()

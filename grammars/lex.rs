@@ -12,26 +12,26 @@ pub trait LexOps {
     fn set_result_symbol(&mut self, sym: u16);
 }
 
-impl LexOps for gositter::Lexer<'_> {
+impl LexOps for arborist::Lexer<'_> {
     #[inline]
     fn lookahead(&self) -> i32 {
         self.lookahead
     }
     #[inline]
     fn eof(&self) -> bool {
-        gositter::Lexer::eof(self)
+        arborist::Lexer::eof(self)
     }
     #[inline]
     fn advance(&mut self, skip: bool) {
-        gositter::Lexer::advance(self, skip)
+        arborist::Lexer::advance(self, skip)
     }
     #[inline]
     fn advance_run(&mut self, set: &'static [bool; 256], skip: bool) {
-        gositter::Lexer::advance_run(self, set, skip)
+        arborist::Lexer::advance_run(self, set, skip)
     }
     #[inline]
     fn mark_end(&mut self) {
-        gositter::Lexer::mark_end(self)
+        arborist::Lexer::mark_end(self)
     }
     #[inline]
     fn set_result_symbol(&mut self, sym: u16) {

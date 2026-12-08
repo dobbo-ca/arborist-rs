@@ -168,7 +168,7 @@ impl Scanner {
 
 /// `char::from_u32` of the lookahead, for `match` on a char literal. -1 (EOF) and anything that
 /// is not a scalar value is `None`.
-fn la(lexer: &gositter::Lexer<'_>) -> Option<char> {
+fn la(lexer: &arborist::Lexer<'_>) -> Option<char> {
     char::from_u32(lexer.lookahead as u32)
 }
 
@@ -224,7 +224,7 @@ fn is_iden_char(c: i32) -> bool {
 }
 
 /// scan_operator
-fn scan_operator(lexer: &mut gositter::Lexer<'_>) -> bool {
+fn scan_operator(lexer: &mut arborist::Lexer<'_>) -> bool {
     match la(lexer) {
         // <, <=, <<, <=>
         Some('<') => {
@@ -328,7 +328,7 @@ fn scan_operator(lexer: &mut gositter::Lexer<'_>) -> bool {
 }
 
 /// scan_symbol_identifier
-fn scan_symbol_identifier(lexer: &mut gositter::Lexer<'_>) -> bool {
+fn scan_symbol_identifier(lexer: &mut arborist::Lexer<'_>) -> bool {
     if lexer.lookahead == ch('@') {
         lexer.advance(false);
         if lexer.lookahead == ch('@') {
@@ -364,7 +364,7 @@ fn scan_symbol_identifier(lexer: &mut gositter::Lexer<'_>) -> bool {
 }
 
 /// scan_heredoc_word. Returns C's `String word` in place of the Heredoc out-param.
-fn scan_heredoc_word(lexer: &mut gositter::Lexer<'_>) -> (Vec<u8>, bool) {
+fn scan_heredoc_word(lexer: &mut arborist::Lexer<'_>) -> (Vec<u8>, bool) {
     let mut word = Vec::new();
     let mut quote = 0;
 
@@ -397,7 +397,7 @@ fn scan_heredoc_word(lexer: &mut gositter::Lexer<'_>) -> (Vec<u8>, bool) {
 /// scan_short_interpolation. start is a C char: the '@' and '$' tests see only the low byte of
 /// the code point, and so does strchr.
 fn scan_short_interpolation(
-    lexer: &mut gositter::Lexer<'_>,
+    lexer: &mut arborist::Lexer<'_>,
     has_content: bool,
     content_symbol: u16,
 ) -> bool {
@@ -437,13 +437,13 @@ fn scan_short_interpolation(
 
 impl Scanner {
     /// skip
-    fn skip(&mut self, lexer: &mut gositter::Lexer<'_>) {
+    fn skip(&mut self, lexer: &mut arborist::Lexer<'_>) {
         self.has_leading_whitespace = true;
         lexer.advance(true);
     }
 
     /// scan_whitespace
-    fn scan_whitespace(&mut self, lexer: &mut gositter::Lexer<'_>, valid_symbols: &[bool]) -> bool {
+    fn scan_whitespace(&mut self, lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> bool {
         let heredoc_body_start_is_valid = !self.open_heredocs.is_empty()
             && !self.open_heredocs[0].started
             && valid_symbols[tok::HEREDOC_BODY_START as usize];
@@ -523,7 +523,7 @@ impl Scanner {
     /// scan_open_delimiter
     fn scan_open_delimiter(
         &mut self,
-        lexer: &mut gositter::Lexer<'_>,
+        lexer: &mut arborist::Lexer<'_>,
         literal: &mut Literal,
         valid_symbols: &[bool],
     ) -> bool {
@@ -731,7 +731,7 @@ impl Scanner {
     }
 
     /// scan_heredoc_content
-    fn scan_heredoc_content(&mut self, lexer: &mut gositter::Lexer<'_>) -> bool {
+    fn scan_heredoc_content(&mut self, lexer: &mut arborist::Lexer<'_>) -> bool {
         let mut position_in_word = 0;
         let mut look_for_heredoc_end = true;
         let mut has_content = false;
@@ -831,7 +831,7 @@ impl Scanner {
     }
 
     /// scan_literal_content
-    fn scan_literal_content(&mut self, lexer: &mut gositter::Lexer<'_>) -> bool {
+    fn scan_literal_content(&mut self, lexer: &mut arborist::Lexer<'_>) -> bool {
         // `literal` is C's pointer to the top of the stack; only nesting_depth changes, and the
         // pop is followed by a return.
         let top = self.literal_stack.len() - 1;
@@ -913,9 +913,9 @@ impl Scanner {
     }
 }
 
-impl gositter::ExternalScanner for Scanner {
+impl arborist::ExternalScanner for Scanner {
     /// scan / tree_sitter_ruby_external_scanner_scan
-    fn scan(&mut self, lexer: &mut gositter::Lexer<'_>, valid_symbols: &[bool]) -> bool {
+    fn scan(&mut self, lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> bool {
         self.has_leading_whitespace = false;
 
         // Contents of literals, which match any character except for some close delimiter
@@ -1188,7 +1188,7 @@ impl gositter::ExternalScanner for Scanner {
         false
     }
 
-    fn serialize(&self, buf: &mut [u8; gositter::SERIALIZATION_BUFFER_SIZE]) -> usize {
+    fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
         Scanner::serialize(self, buf)
     }
 
@@ -1197,7 +1197,7 @@ impl gositter::ExternalScanner for Scanner {
     }
 }
 
-pub(crate) fn new() -> Box<dyn gositter::ExternalScanner> {
+pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
     Box::new(Scanner::new())
 }
 

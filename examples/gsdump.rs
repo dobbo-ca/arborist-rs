@@ -19,7 +19,7 @@ mod common;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use gositter::{Language, LogType, Parser};
+use arborist::{Language, LogType, Parser};
 
 fn die(msg: &str) -> ! {
     eprintln!("gsdump: {msg}");
@@ -73,7 +73,7 @@ fn dump(dir: &str, input: &Path, out: &Path) {
         let mut b = Vec::new();
         match p.parse_budget(&src, DUMP_BUDGET) {
             Some(tree) => {
-                gositter_treedump::dump(&mut b, tree.root_node(), fields, &src);
+                arborist_treedump::dump(&mut b, tree.root_node(), fields, &src);
             }
             None => b.extend_from_slice(OVER_BUDGET),
         }
@@ -135,7 +135,7 @@ fn stall(dir: &str, input: &Path, out: &Path, limit: usize) {
 fn kinds(dir: &str) {
     let mut out = String::new();
     for name in language(dir).tables.symbol_names {
-        out.push_str(&gositter_treedump::go_quote(name));
+        out.push_str(&arborist_treedump::go_quote(name));
         out.push('\n');
     }
     print!("{out}");

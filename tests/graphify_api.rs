@@ -4,7 +4,7 @@
 
 mod common;
 
-use gositter::{Language, Parser};
+use arborist::{Language, Parser};
 
 #[test]
 fn graphify_api() {

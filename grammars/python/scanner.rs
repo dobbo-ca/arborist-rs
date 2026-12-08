@@ -1,7 +1,7 @@
 //! Port of gositter `grammars/python/scanner.go` (tree-sitter-python v0.25.0 `src/scanner.c`): the
 //! scanner state, `serialize`, `deserialize`, `reset` and `scan`.
 
-use gositter::{Lexer, Symbol};
+use arborist::{Lexer, Symbol};
 
 /// enum TokenType. The scanner's own order; it is not the order of the grammar's externals for the
 /// three closers, and C only ORs those together.
@@ -409,12 +409,12 @@ impl Scanner {
     }
 }
 
-impl gositter::ExternalScanner for Scanner {
-    fn scan(&mut self, lexer: &mut gositter::Lexer<'_>, valid_symbols: &[bool]) -> bool {
+impl arborist::ExternalScanner for Scanner {
+    fn scan(&mut self, lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> bool {
         Scanner::scan(self, lexer, valid_symbols)
     }
 
-    fn serialize(&self, buf: &mut [u8; gositter::SERIALIZATION_BUFFER_SIZE]) -> usize {
+    fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
         Scanner::serialize(self, buf)
     }
 
@@ -428,7 +428,7 @@ impl gositter::ExternalScanner for Scanner {
     }
 }
 
-pub(crate) fn new() -> Box<dyn gositter::ExternalScanner> {
+pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
     Box::new(Scanner::new())
 }
 
@@ -576,13 +576,13 @@ mod parser_tests {
     // TestReusedScannerSameTree (reset_test.go)
     #[test]
     fn reused_scanner_same_tree() {
-        let mut reused = gositter::Parser::new();
+        let mut reused = arborist::Parser::new();
         reused.set_language(super::super::language()).unwrap();
         for a in RESET_INPUTS {
             for b in RESET_INPUTS {
                 reused.parse(a.as_bytes());
                 let got = reused.parse(b.as_bytes()).unwrap().root_node().to_sexp();
-                let mut fresh = gositter::Parser::new();
+                let mut fresh = arborist::Parser::new();
                 fresh.set_language(super::super::language()).unwrap();
                 let want = fresh.parse(b.as_bytes()).unwrap().root_node().to_sexp();
                 assert_eq!(got, want, "{b:?} after {a:?}");
@@ -591,7 +591,7 @@ mod parser_tests {
     }
 
     /// The scanner the parser keeps for its next parse (gositter `KeptScanner`).
-    fn kept(p: &gositter::Parser) -> &Scanner {
+    fn kept(p: &arborist::Parser) -> &Scanner {
         let s: &dyn std::any::Any = p.kept_scanner().expect("kept scanner");
         s.downcast_ref::<Scanner>().expect("this grammar's scanner")
     }
@@ -602,7 +602,7 @@ mod parser_tests {
     #[test]
     fn reset_is_new() {
         let mut dirty = 0;
-        let mut p = gositter::Parser::new();
+        let mut p = arborist::Parser::new();
         p.set_language(super::super::language()).unwrap();
         for input in RESET_INPUTS {
             for budget in [0u32, 1] {

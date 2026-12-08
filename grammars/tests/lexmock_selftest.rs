@@ -3,7 +3,7 @@
 #[path = "common/lexmock.rs"]
 mod lexmock;
 
-use gositter_grammars::lex::LexOps;
+use arborist_grammars::lex::LexOps;
 use lexmock::MockLexer;
 
 const OFFSET: u64 = 14695981039346656037;

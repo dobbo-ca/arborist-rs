@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
-description = "Port of gositter cmd/gengrammar: reads a tree-sitter parser.c and writes gositter-rs tables."
+description = "Port of gositter cmd/gengrammar: reads a tree-sitter parser.c and writes arborist-rs tables."
 publish = false
 
 [dependencies]

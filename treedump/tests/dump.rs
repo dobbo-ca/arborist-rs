@@ -1,7 +1,7 @@
 //! treedump against a fake tree, with the lines gositter `internal/treedump/dump.go` writes
 //! for it worked out by hand from `dump.go:80-273`. Plan Task 3.
 
-use gositter_treedump::{DumpCursor, DumpNode, SEXP_SKIPPED, dump, go_quote, sampled};
+use arborist_treedump::{DumpCursor, DumpNode, SEXP_SKIPPED, dump, go_quote, sampled};
 
 /// One node of a fake tree. The fault fields make a node break one rule, so the dump
 /// must print the check that catches it.

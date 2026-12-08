@@ -9,6 +9,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 
 [[package]]
+name = "arborist"
+version = "0.1.0"
+
+[[package]]
+name = "arborist-fuzz"
+version = "0.0.0"
+dependencies = [
+ "arborist",
+ "arborist-grammars",
+ "arborist-treedump",
+ "libfuzzer-sys",
+]
+
+[[package]]
+name = "arborist-grammars"
+version = "0.1.0"
+dependencies = [
+ "arborist",
+]
+
+[[package]]
+name = "arborist-treedump"
+version = "0.1.0"
+dependencies = [
+ "arborist",
+]
+
+[[package]]
 name = "cc"
 version = "1.11.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -41,34 +69,6 @@ dependencies = [
  "cfg-if",
  "libc",
  "r-efi",
-]
-
-[[package]]
-name = "gositter"
-version = "0.1.0"
-
-[[package]]
-name = "gositter-fuzz"
-version = "0.0.0"
-dependencies = [
- "gositter",
- "gositter-grammars",
- "gositter-treedump",
- "libfuzzer-sys",
-]
-
-[[package]]
-name = "gositter-grammars"
-version = "0.1.0"
-dependencies = [
- "gositter",
-]
-
-[[package]]
-name = "gositter-treedump"
-version = "0.1.0"
-dependencies = [
- "gositter",
 ]
 
 [[package]]

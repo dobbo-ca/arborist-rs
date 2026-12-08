@@ -200,7 +200,7 @@ view!(
     Bools, bool, 1, |b| match b[0] {
         0 => false,
         1 => true,
-        v => panic!("gositter: bool table byte {v}"),
+        v => panic!("arborist: bool table byte {v}"),
     }
 );
 view!(

@@ -1,4 +1,4 @@
-// gsdump is the Go side of the gositter-rs parity check (plan Task 12). The Rust side is
+// gsdump is the Go side of the arborist-rs parity check (plan Task 12). The Rust side is
 // examples/gsdump.rs, with the same commands and output bytes. CI builds this file as
 // cmd/gsdump inside a copy of the gositter v0.2.0 module, so it can import
 // internal/treedump.

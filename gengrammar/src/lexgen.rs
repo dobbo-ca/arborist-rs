@@ -227,9 +227,9 @@ fn emit_code(g: &Grammar, sets: &Sets) -> Result<String, GenError> {
         }
     }
     let mut s = if used.is_empty() {
-        "use gositter_grammars::lex::LexOps;\n".to_string()
+        "use arborist_grammars::lex::LexOps;\n".to_string()
     } else {
-        "use gositter_grammars::lex::{LexOps, set_contains_ascii};\n".to_string()
+        "use arborist_grammars::lex::{LexOps, set_contains_ascii};\n".to_string()
     };
     for name in &g.order {
         let Some(ranges) = sets.get(name).filter(|_| used.contains(name)) else {

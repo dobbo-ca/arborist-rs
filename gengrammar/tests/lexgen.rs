@@ -28,7 +28,7 @@ fn code_form_of_mini() {
     in_order(
         &rs,
         &[
-            "use gositter_grammars::lex::{LexOps, set_contains_ascii};",
+            "use arborist_grammars::lex::{LexOps, set_contains_ascii};",
             "static SET_1: [(i32, i32); 2] = [(97, 122), (170, 170)];",
             "static SET_1_ASCII: [bool; 128] = [",
             "static LEX_RUN_0: [bool; 256] = [",

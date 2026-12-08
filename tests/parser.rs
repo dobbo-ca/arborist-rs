@@ -10,7 +10,7 @@ mod common;
 
 use std::sync::{Arc, Mutex};
 
-use gositter::{
+use arborist::{
     KEPT_HEAP_CHUNKS, Language, LanguageTables, LogType, Parser, Point, SHRINK_CHILDREN,
     SHRINK_NODES, Tree,
 };
@@ -42,7 +42,7 @@ fn dump(tree: &Tree, src: &[u8]) -> Vec<u8> {
         .get(1..)
         .unwrap_or_default();
     let mut out = Vec::new();
-    gositter_treedump::dump(&mut out, root, fields, src);
+    arborist_treedump::dump(&mut out, root, fields, src);
     out
 }
 

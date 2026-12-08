@@ -28,8 +28,8 @@ jobs:
           target: ci
           push: false
           outputs: type=cacheonly
-          cache-from: type=gha,scope=gositter-rs-test
-          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max,scope=gositter-rs-test' || '' }}
+          cache-from: type=gha,scope=arborist-rs-test
+          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max,scope=arborist-rs-test' || '' }}
 
   arm64:
     if: github.event_name != 'pull_request'
@@ -46,8 +46,8 @@ jobs:
           target: arm64
           push: false
           outputs: type=cacheonly
-          cache-from: type=gha,scope=gositter-rs-arm64
-          cache-to: type=gha,mode=max,scope=gositter-rs-arm64
+          cache-from: type=gha,scope=arborist-rs-arm64
+          cache-to: type=gha,mode=max,scope=arborist-rs-arm64
 
   parity:
     if: github.event_name != 'pull_request'
@@ -64,8 +64,8 @@ jobs:
           target: parity
           push: false
           outputs: type=cacheonly
-          cache-from: type=gha,scope=gositter-rs-parity
-          cache-to: type=gha,mode=max,scope=gositter-rs-parity
+          cache-from: type=gha,scope=arborist-rs-parity
+          cache-to: type=gha,mode=max,scope=arborist-rs-parity
 
   parity-arm64:
     if: github.event_name != 'pull_request'
@@ -82,5 +82,5 @@ jobs:
           target: parity-arm64
           push: false
           outputs: type=cacheonly
-          cache-from: type=gha,scope=gositter-rs-parity-arm64
-          cache-to: type=gha,mode=max,scope=gositter-rs-parity-arm64
+          cache-from: type=gha,scope=arborist-rs-parity-arm64
+          cache-to: type=gha,mode=max,scope=arborist-rs-parity-arm64

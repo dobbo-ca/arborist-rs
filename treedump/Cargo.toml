@@ -1,5 +1,5 @@
 [package]
-name = "gositter-treedump"
+name = "arborist-treedump"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
@@ -8,7 +8,7 @@ description = "Port of gositter's internal/treedump: the tree dump format of the
 publish = false
 
 [dependencies]
-gositter = { path = ".." }
+arborist = { path = ".." }
 
 [lints.rust]
 unsafe_code = "deny"

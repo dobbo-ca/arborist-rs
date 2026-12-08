@@ -87,9 +87,9 @@ fn view(info: &LangInfo, field: &str, ty: &str) -> String {
     match info.fields.iter().find(|f| f.0 == field) {
         Some((_, table)) => {
             let c = table.to_uppercase();
-            format!("gositter::{ty}::at(TABLES, {c}.0, {c}.1)")
+            format!("arborist::{ty}::at(TABLES, {c}.0, {c}.1)")
         }
-        None => format!("gositter::{ty}::EMPTY"),
+        None => format!("arborist::{ty}::EMPTY"),
     }
 }
 
@@ -101,11 +101,11 @@ fn language(g: &Grammar, info: &LangInfo) -> String {
     if scanner {
         s.push_str("#[rustfmt::skip]\nmod scanner;\n");
     }
-    s.push_str("\nfn lex_main(l: &mut gositter::Lexer<'_>, state: u16) -> bool {\n    lex::lex(l, state)\n}\n");
+    s.push_str("\nfn lex_main(l: &mut arborist::Lexer<'_>, state: u16) -> bool {\n    lex::lex(l, state)\n}\n");
     if keywords {
-        s.push_str("\nfn lex_keywords_main(l: &mut gositter::Lexer<'_>, state: u16) -> bool {\n    lex::lex_keywords(l, state)\n}\n");
+        s.push_str("\nfn lex_keywords_main(l: &mut arborist::Lexer<'_>, state: u16) -> bool {\n    lex::lex_keywords(l, state)\n}\n");
     }
-    s.push_str("\nstatic LANGUAGE: gositter::Language = gositter::Language::new(gositter::LanguageTables {\n");
+    s.push_str("\nstatic LANGUAGE: arborist::Language = arborist::Language::new(arborist::LanguageTables {\n");
     let count = |s: &mut String, f: &str| s.push_str(&format!("    {f}: COUNTS.{f},\n"));
     for f in [
         "abi_version",
@@ -155,7 +155,7 @@ fn language(g: &Grammar, info: &LangInfo) -> String {
         "    keyword_lex_fn: None,\n"
     });
     count(&mut s, "keyword_capture_token");
-    s.push_str("    external_scanner: gositter::ExternalScannerInfo {\n");
+    s.push_str("    external_scanner: arborist::ExternalScannerInfo {\n");
     s.push_str(&format!(
         "        states: {},\n        symbol_map: {},\n",
         view(info, "States", "Bools"),
@@ -181,8 +181,8 @@ fn language(g: &Grammar, info: &LangInfo) -> String {
     }
     let [a, b, c] = info.metadata;
     s.push_str(&format!(
-        "    metadata: gositter::LanguageMetadata {{ major_version: {a}, minor_version: {b}, patch_version: {c} }},\n"
+        "    metadata: arborist::LanguageMetadata {{ major_version: {a}, minor_version: {b}, patch_version: {c} }},\n"
     ));
-    s.push_str("});\n\npub fn language() -> &'static gositter::Language {\n    &LANGUAGE\n}\n");
+    s.push_str("});\n\npub fn language() -> &'static arborist::Language {\n    &LANGUAGE\n}\n");
     s
 }
