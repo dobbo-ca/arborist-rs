@@ -122,10 +122,6 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/src/target,sharing=private \
     sh ci/fresh.sh && cargo test --locked --workspace
-# Prints the work census that DEFAULT_WORK_PER_BYTE is set from (tests/parser.rs work_census).
-RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
-    --mount=type=cache,target=/src/target,sharing=private \
-    sh ci/fresh.sh && cargo test --locked --release --test parser -- --ignored --nocapture work_census
 
 # --- Parity (docs/superpowers/plans/2026-11-13-runtime.md, Task 12) ---
 

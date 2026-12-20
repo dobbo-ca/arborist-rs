@@ -175,7 +175,7 @@ tests.
 | `parse_budget_boundary_json`, `parse_budget_count_stable_json`, `parse_budget_stops_json` | `tests/parser.rs` | json twins of the budget tests (plan Task 11), passing |
 | `log_lines_cut_at_1023`, `kind_mask_after_parse` | `tests/parser.rs` | plan Task 11 and Review Focus 1, passing |
 | `parse_with_cancel_set`, `parse_with_cancel_thread` | `tests/parser.rs` | the cancel flag of `Limits` |
-| `parse_stops_hostile`, `work_census` | `tests/parser.rs` | the work cap of `parse`; both ignored until `DEFAULT_WORK_PER_BYTE` is measured |
+| `parse_stops_hostile`, `work_census` | `tests/parser.rs` | the work cap of `parse`; `work_census` (ignored, release build) measures what `DEFAULT_WORK_PER_BYTE` is set from |
 | `graphify_api` | `tests/graphify_api.rs` | graphify's 20 adapter methods, passing |
 | `kind_mask_threads` and the other `language::tests` | `src/language.rs` | passing |
 | `node_api_built_tree`, `cursor_built_tree`, `preorder_deep_small_stack` | `src/node/tests.rs` | Task 10b, passing |

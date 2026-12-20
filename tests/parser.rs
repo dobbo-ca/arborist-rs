@@ -598,7 +598,6 @@ fn hostile_inputs() -> [(&'static str, &'static str, Vec<u8>); 3] {
 // The default work cap stops the inputs that error recovery retries without end, after at
 // most DEFAULT_WORK_PER_BYTE advance calls per byte, and the stop leaves nothing behind.
 #[test]
-#[ignore = "runs once DEFAULT_WORK_PER_BYTE is set from work_census"]
 fn parse_stops_hostile() {
     common::run_on_big_stack(|| {
         let src = "func f() { g(1, 2, 3) }\n".repeat(5000);
