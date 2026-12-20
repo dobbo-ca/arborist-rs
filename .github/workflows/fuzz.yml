@@ -60,7 +60,7 @@ jobs:
       - run: |
           mkdir -p corpus/${{ matrix.target }}
           docker create --name fuzz -e MAX_TOTAL_TIME -e TARGET=${{ matrix.target }} arborist-fuzz:local \
-            sh -c 'cargo +nightly fuzz run $TARGET fuzz/corpus/$TARGET testdata/regress/* testdata/fuzz ---max_total_time=$MAX_TOTAL_TIME -timeout=20 -rss_limit_mb=2048'
+            sh -c 'cargo +nightly fuzz run $TARGET fuzz/corpus/$TARGET testdata/regress/* testdata/fuzz -- -max_total_time=$MAX_TOTAL_TIME -timeout=20 -rss_limit_mb=2048'
           docker cp corpus fuzz:/src/fuzz/
           docker start -a fuzz
       - if: failure()

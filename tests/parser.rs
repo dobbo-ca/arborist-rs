@@ -963,7 +963,10 @@ fn named_kids(n: Node<'_>) -> (u32, Vec<&'static str>) {
     assert!(n.field_name_for_child(cc).is_none(), "field(child_count)");
     let mut kids = Vec::new();
     n.named_children(&mut kids);
-    (n.named_child_count(), kids.iter().map(|k| k.kind()).collect())
+    (
+        n.named_child_count(),
+        kids.iter().map(|k| k.kind()).collect(),
+    )
 }
 
 /// The dump of `src` (python) equals `testdata/fuzz/<golden>`, the Go gsdump (gositter v0.2.0)
