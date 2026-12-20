@@ -394,6 +394,13 @@ impl Parser {
         self.tree.pool.children.capacity()
     }
 
+    /// The advance calls of the last parse, also of one that stopped (the unit of
+    /// `Limits::work_per_byte`).
+    #[doc(hidden)]
+    pub fn last_work(&self) -> u64 {
+        self.last_work
+    }
+
     /// Capacity of the stack node slab (gositter `StackSlabCap`).
     #[doc(hidden)]
     pub fn stack_slab_cap(&self) -> usize {

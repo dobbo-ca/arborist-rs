@@ -1,5 +1,6 @@
-//! Byte 0 picks a grammar, the rest is the source. The dump of a parse must not change when the
-//! parser parsed another input in between, and must carry none of treedump's failed checks.
+//! Byte 0 picks a grammar, the rest is the source. The dump of a parse that finishes must not
+//! change when the parser parsed another input in between, and must carry none of treedump's
+//! failed checks.
 #![no_main]
 
 #[path = "../common.rs"]
@@ -16,7 +17,10 @@ fn run(data: &[u8]) {
     };
     let l = languages()[usize::from(g) % languages().len()];
     let mut p = parser(l);
-    let first = dump_tree(p.parse(src).unwrap(), l, src);
+    // The default work cap stops some inputs; where it stops depends only on the input.
+    let Some(first) = p.parse(src).map(|t| dump_tree(t, l, src)) else {
+        return;
+    };
     p.parse(OTHER).unwrap();
     let again = dump_tree(p.parse(src).unwrap(), l, src);
     assert!(first == again, "the dump changed after another parse");

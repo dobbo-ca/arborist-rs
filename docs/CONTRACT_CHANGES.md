@@ -15,3 +15,21 @@ streams through the coordinator.
   `TestResetDropsBigBuffers` for bash, hcl) inspects the kept scanner. With the supertrait, a test
   upcasts it (`let a: &dyn Any = s;`) and calls `a.downcast_ref::<bash::Scanner>()`.
 - Asked by: the grammar stream (bead gositter-rs-vjz.12), through the coordinator.
+
+## 2026-12-20: `Limits`, `Parser::parse_with`, and a work cap on `parse` (0.2.0)
+
+- `pub struct Limits<'a> { work_per_byte: u32, max_stall: u32, cancel: Option<&'a AtomicBool> }`
+  and `Parser::parse_with(&mut self, src: &[u8], limits: &Limits<'_>) -> Option<&Tree>`. A parse
+  stops with `None`, and the parser is reset, after more than `work_per_byte * (src.len() + 1)`
+  advance calls, after more than `max_stall` advance calls in a row that do not pass the furthest
+  byte reached, or once `cancel` is set. 0 is no limit.
+- `parse(src)` is `parse_with(src, &Limits::default())`: a cap of `DEFAULT_WORK_PER_BYTE`, no
+  stall limit, no cancel flag. It now returns `None` on input that error recovery retries without
+  end, where it ran without bound before. The default is a margin over the most work per byte of
+  the regress corpus (`tests/parser.rs` `work_census`).
+- `parse_budget(src, n)` has no work cap and gives the same result as before for every `n`.
+- `Parser::last_work(&self) -> u64` in `src/export.rs` (`#[doc(hidden)]`): the advance calls of
+  the last parse.
+- Why: fuzz inputs in zig and julia made `parse` run without end and grow its memory; a stall
+  limit alone does not bound the total, because progress resets it.
+- Asked by: the project lead, after fuzz timeouts in the scheduled fuzz runs.

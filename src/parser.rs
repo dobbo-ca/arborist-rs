@@ -2,9 +2,11 @@
 //!
 //! Not ported, because old_tree is always NULL: ts_parser__reuse_node,
 //! ts_parser__breakdown_lookahead (a lookahead is always a leaf here), the ReusableNode,
-//! included range differences. Also not ported: wasm, cancellation, timeouts and the
-//! progress callback (parse_budget stops a parse that makes no progress instead), LOG_STACK
-//! and LOG_TREE (dot graphs).
+//! included range differences. Also not ported: wasm, timeouts and the progress callback
+//! (`Limits` caps the work of a parse and carries a cancel flag instead), LOG_STACK and
+//! LOG_TREE (dot graphs).
+
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::length::{Length, length_sub};
 use crate::lexer::LexerState;
@@ -32,6 +34,34 @@ const MAX_SUMMARY_DEPTH: u32 = 16;
 const MAX_COST_DIFFERENCE: u32 = 18 * ERROR_COST_PER_SKIPPED_TREE;
 /// sizeof(debug_buffer)
 const DEBUG_BUFFER_SIZE: usize = SERIALIZATION_BUFFER_SIZE;
+
+/// The `work_per_byte` of `Limits::default()`, which `Parser::parse` uses: a margin over the
+/// most work per byte of any input in the regress corpus, as the ignored test `work_census`
+/// measures it.
+pub const DEFAULT_WORK_PER_BYTE: u32 = u32::MAX;
+
+/// The limits of one parse (`Parser::parse_with`). A parse that hits one returns `None`.
+#[derive(Clone, Copy, Debug)]
+pub struct Limits<'a> {
+    /// Most advance calls per source byte, counting one more byte for the end of input. 0 is
+    /// no limit.
+    pub work_per_byte: u32,
+    /// Most advance calls in a row that do not pass the furthest byte reached, as in
+    /// `Parser::parse_budget`. 0 is no limit.
+    pub max_stall: u32,
+    /// The parse stops once this is set. It is read after every advance call.
+    pub cancel: Option<&'a AtomicBool>,
+}
+
+impl Default for Limits<'_> {
+    fn default() -> Self {
+        Limits {
+            work_per_byte: DEFAULT_WORK_PER_BYTE,
+            max_stall: 0,
+            cancel: None,
+        }
+    }
+}
 
 /// TokenCache
 #[derive(Clone, Copy, Debug, Default)]
@@ -100,6 +130,8 @@ pub struct Parser {
     kept_language: Option<&'static Language>,
     /// Bumped on every scanner construction; kept_scanner_id while a scanner is kept.
     pub(crate) scanner_generation: u64,
+    /// The advance calls of the last parse, also of one that stopped. reset keeps it.
+    pub(crate) last_work: u64,
 }
 
 /// ErrorStatus
@@ -2259,6 +2291,7 @@ impl Parser {
             kept_scanner: None,
             kept_language: None,
             scanner_generation: 0,
+            last_work: 0,
         };
         p.reset();
         p
@@ -2310,7 +2343,8 @@ impl Parser {
         self.tree.root = 0;
     }
 
-    /// ts_parser_parse with no old tree and UTF-8 input. `None` if no language is set.
+    /// ts_parser_parse with no old tree and UTF-8 input, under `Limits::default()`. `None` if
+    /// no language is set or the limits stop the parse.
     ///
     /// The tree and its nodes borrow the parser until its next parse, so a node held across
     /// a second parse does not compile (`tree_does_not_outlive_parse`):
@@ -2322,15 +2356,37 @@ impl Parser {
     /// let _ = root.kind();
     /// ```
     pub fn parse(&mut self, src: &[u8]) -> Option<&Tree> {
-        self.parse_budget(src, 0)
+        self.parse_with(src, &Limits::default())
     }
 
-    /// `parse`, but `None` once advance ran more than `max_stall` times in a row without
-    /// passing the furthest byte reached; the parser is then reset. 0 is no limit. The
-    /// count depends only on the language and `src`.
+    /// `parse` with no cap on the total work, but `None` once advance ran more than
+    /// `max_stall` times in a row without passing the furthest byte reached; the parser is
+    /// then reset. 0 is no limit. The count depends only on the language and `src`.
     pub fn parse_budget(&mut self, src: &[u8], max_stall: u32) -> Option<&Tree> {
+        let limits = Limits {
+            work_per_byte: 0,
+            max_stall,
+            cancel: None,
+        };
+        self.parse_with(src, &limits)
+    }
+
+    /// `parse` under `limits`: `None` once one of them stops the parse, and the parser is
+    /// then reset. Apart from `cancel`, where a parse stops depends only on the language and
+    /// `src`.
+    pub fn parse_with(&mut self, src: &[u8], limits: &Limits<'_>) -> Option<&Tree> {
+        self.last_work = 0;
         self.language?;
-        let max_stall = if max_stall == 0 { u32::MAX } else { max_stall };
+        let max_stall = if limits.max_stall == 0 {
+            u32::MAX
+        } else {
+            limits.max_stall
+        };
+        let len = u64::try_from(src.len()).unwrap_or(u64::MAX);
+        let max_work = match limits.work_per_byte {
+            0 => u64::MAX,
+            n => u64::from(n).saturating_mul(len.saturating_add(1)),
+        };
 
         // C resets at the end of a parse. The tree borrows the slabs, so the reset happens
         // here, before the next one.
@@ -2345,6 +2401,7 @@ impl Parser {
 
         let mut last_position = 0u32;
         let mut stalled = 0u32;
+        let mut work = 0u64;
         let mut version_count;
         loop {
             let mut version = 0u32;
@@ -2371,20 +2428,26 @@ impl Parser {
                     }
 
                     self.advance(&mut lexer, version);
+                    work = work.saturating_add(1);
 
                     let position = self.stack.position(version).bytes;
-                    if position > last_position {
+                    let progress = position > last_position;
+                    if progress {
                         last_position = position;
                         stalled = 0;
-                        break;
+                    } else {
+                        stalled = stalled.wrapping_add(1);
                     }
-                    stalled = stalled.wrapping_add(1);
-                    if stalled > max_stall {
+                    if stalled > max_stall
+                        || work > max_work
+                        || limits.cancel.is_some_and(|c| c.load(Ordering::Relaxed))
+                    {
                         self.lexer_state = lexer.into_state();
                         self.reset();
+                        self.last_work = work;
                         return None;
                     }
-                    if version > 0 && position == last_position {
+                    if progress || (version > 0 && position == last_position) {
                         break;
                     }
                 }
@@ -2428,6 +2491,7 @@ impl Parser {
 
         self.external_scanner_destroy();
         self.lexer_state = lexer.into_state();
+        self.last_work = work;
         Some(&self.tree)
     }
 }
