@@ -569,12 +569,15 @@ impl<'t> Node<'t> {
         self.child_inner(index, true)
     }
 
-    /// ts_node_named_child_count
+    /// ts_node_named_child_count. Named nodes inside a visible anonymous child are not
+    /// counted, though `named_child` returns them (see there).
     pub fn named_child_count(self) -> u32 {
         self.relevant_child_count(false)
     }
 
-    /// ts_node_named_child
+    /// ts_node_named_child. As in C tree-sitter, this can return a named descendant of a
+    /// visible anonymous child, such as an extra inside an alias like python's "not in", so
+    /// its indexes can go past `named_child_count`.
     pub fn named_child(self, index: u32) -> Option<Node<'t>> {
         self.child_inner(index, false)
     }
@@ -584,7 +587,9 @@ impl<'t> Node<'t> {
         self.append_children(buf, true)
     }
 
-    /// Appends `named_child(0..named_child_count())` to `buf` in one pass.
+    /// Appends the named children to `buf` in one pass, with the named descendants of visible
+    /// anonymous children (see `named_child`), so it can append more than
+    /// `named_child_count()` nodes.
     pub fn named_children(self, buf: &mut Vec<Node<'t>>) {
         self.append_children(buf, false)
     }

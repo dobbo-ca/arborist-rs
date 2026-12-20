@@ -14,8 +14,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use arborist::{
-    DEFAULT_WORK_PER_BYTE, KEPT_HEAP_CHUNKS, Language, LanguageTables, Limits, LogType, Parser,
-    Point, SHRINK_CHILDREN, SHRINK_NODES, Tree,
+    DEFAULT_WORK_PER_BYTE, KEPT_HEAP_CHUNKS, Language, LanguageTables, Limits, LogType, Node,
+    Parser, Point, SHRINK_CHILDREN, SHRINK_NODES, Tree,
 };
 
 fn grammar(dir: &str) -> &'static Language {
@@ -953,4 +953,66 @@ fn kind_mask_after_parse() {
         true
     });
     assert_eq!(n, 1, "the tree built after kind_mask");
+}
+
+/// Asserts that `child(child_count)` and `field_name_for_child(child_count)` are `None` on
+/// `n`; returns its named_child_count and the kinds of its named_children.
+fn named_kids(n: Node<'_>) -> (u32, Vec<&'static str>) {
+    let cc = n.child_count();
+    assert!(n.child(cc).is_none(), "child(child_count)");
+    assert!(n.field_name_for_child(cc).is_none(), "field(child_count)");
+    let mut kids = Vec::new();
+    n.named_children(&mut kids);
+    (
+        n.named_child_count(),
+        kids.iter().map(|k| k.kind()).collect(),
+    )
+}
+
+/// The dump of `src` (python) equals `testdata/fuzz/<golden>`, the Go gsdump (gositter v0.2.0)
+/// dump of the same source.
+fn python_dump_is_go(src: &[u8], golden: &str) {
+    let want = fuzz_source(golden, 0);
+    let got = dump(parser(grammar("python")).parse(src).unwrap(), src);
+    assert!(got == want, "{golden}: the dump differs from Go");
+}
+
+/// #62, a fuzz input: tree-sitter's named_child descends into a visible anonymous child (an
+/// ERROR extra in python's "not in" alias), whose named nodes named_child_count does not
+/// count. As in C and Go: the root's named_child(27) is a node, and the dump has an OOB= line.
+#[test]
+fn named_child_past_count_fuzz() {
+    common::run_on_big_stack(|| {
+        let src = fuzz_source("parse-oob-3ae5239f", 1);
+        let mut p = parser(grammar("python"));
+        let root = p.parse(&src).unwrap().root_node();
+        assert_eq!(root.kind(), "ERROR");
+        let (ncc, kids) = named_kids(root);
+        assert_eq!((ncc, kids.len()), (27, 29));
+        let past = root
+            .named_child(27)
+            .map(|n| (n.kind(), n.start_byte(), n.end_byte()));
+        assert_eq!(past, Some(("identifier", 645, 646)));
+        python_dump_is_go(&src, "parse-oob-3ae5239f.go.dump");
+    });
+}
+
+/// #62 on a valid source: the comment inside "not in" is one of comparison_operator's
+/// named_children, one more than its named_child_count, as in C and Go.
+#[test]
+fn named_child_past_count_not_in_comment() {
+    let src = fuzz_source("notin-comment.py", 0);
+    let mut p = parser(grammar("python"));
+    let tree = p.parse(&src).unwrap();
+    let mut op = None;
+    tree.root_node().preorder(|n| {
+        if n.kind() == "comparison_operator" {
+            op = Some(n);
+        }
+        true
+    });
+    let (ncc, kids) = named_kids(op.unwrap());
+    assert_eq!(ncc, 2);
+    assert_eq!(kids, ["identifier", "comment", "identifier"]);
+    python_dump_is_go(&src, "notin-comment.py.go.dump");
 }
