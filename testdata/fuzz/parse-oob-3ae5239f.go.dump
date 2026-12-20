@@ -1,0 +1,210 @@
+0 "ERROR" 65535 n--eh - 0-648 0:0-36:5 45 27 operators=nil[11,20,23,26] F11=operators F20=operators F23=operators F26=operators N=0,1,2,3,4,5,7,10,12,13,179:208:"ERROR",15,16,17,19,21,22,397:426:"ERROR",24,27,30,32,34,36,38,40,42 OOB=nil/645:646:"identifier"/
+1 "expression_statement" 122 n---- - 0-10 0:0-0:10 1 1 P=ok N=0
+2 "identifier" 1 n---- - 0-10 0:0-0:10 0 0 P=ok
+1 "comment" 99 nx--- - 11-75 1:0-1:64 0 0 P=ok
+1 "comment" 99 nx--- - 76-96 2:0-2:20 0 0 P=ok
+1 "expression_statement" 122 n---- - 98-103 4:0-4:5 1 1 P=ok N=0
+2 "assignment" 198 n---- - 98-103 4:0-4:5 3 2 P=ok left=0[0] right=2[2] F0=left F2=right N=0,2
+3 "identifier" 1 n---- left 98-99 4:0-4:1 0 0 P=ok
+3 "=" 44 ----- - 100-101 4:2-4:3 0 0 P=ok
+3 "integer" 93 n---- right 102-103 4:4-4:5 0 0 P=ok
+1 "expression_statement" 122 n---- - 104-109 5:0-5:5 1 1 P=ok N=0
+2 "assignment" 198 n---- - 104-109 5:0-5:5 3 2 P=ok left=0[0] right=2[2] F0=left F2=right N=0,2
+3 "identifier" 1 n---- left 104-105 5:0-5:1 0 0 P=ok
+3 "=" 44 ----- - 106-107 5:2-5:3 0 0 P=ok
+3 "integer" 93 n---- right 108-109 5:4-5:5 0 0 P=ok
+1 "expression_statement" 122 n---- - 110-115 6:0-6:5 1 1 P=ok N=0
+2 "assignment" 198 n---- - 110-115 6:0-6:5 3 2 P=ok left=0[0] right=2[2] F0=left F2=right N=0,2
+3 "identifier" 1 n---- left 110-111 6:0-6:1 0 0 P=ok
+3 "=" 44 ----- - 112-113 6:2-6:3 0 0 P=ok
+3 "integer" 93 n---- right 114-115 6:4-6:5 0 0 P=ok
+1 "class" 45 ----- - 118-123 9:0-9:5 0 0 P=ok
+1 "identifier" 1 n---- - 124-133 9:6-9:15 0 0 P=ok
+1 ":" 23 ----- - 133-134 9:15-9:16 0 0 P=ok
+1 "(" 7 ----- - 135-136 9:17-9:18 0 0 P=ok
+1 "identifier" 1 n---- - 136-142 9:18-9:24 0 0 P=ok
+1 "<" 66 ----- operators 142-143 9:24-9:25 0 0 P=ok
+1 "ERROR" 65535 nx-eh - 143-144 9:25-9:26 1 1 P=ok N=0
+2 "string_start" 104 n---- - 143-144 9:25-9:26 0 0 P=ok
+1 "binary_operator" 191 n---h - 145-174 9:27-10:19 3 2 P=ok left=0[0] operator=1[1] right=2[2] F0=left F1=operator F2=right N=0,2
+2 "integer" 93 n---- left 145-147 9:27-9:29 0 0 P=ok
+2 "-" 49 ----- operator 148-149 9:30-9:31 0 0 P=ok
+2 "unary_operator" 192 n---h right 149-174 9:31-10:19 2 1 P=ok argument=1[1] operator=0[0] F0=operator F1=argument N=1
+3 "-" 49 ----- operator 149-150 9:31-9:32 0 0 P=ok
+3 "unary_operator" 192 n---h argument 150-174 9:32-10:19 2 1 P=ok argument=1[1] operator=0[0] F0=operator F1=argument N=1
+4 "-" 49 ----- operator 150-151 9:32-9:33 0 0 P=ok
+4 "unary_operator" 192 n---h argument 151-174 9:33-10:19 2 1 P=ok argument=1[1] operator=0[0] F0=operator F1=argument N=1
+5 "-" 49 ----- operator 151-152 9:33-9:34 0 0 P=ok
+5 "unary_operator" 192 n---h argument 152-174 9:34-10:19 3 2 P=ok argument=2[2] operator=0[0] F0=operator F2=argument N=1,2
+6 "-" 49 ----- operator 152-153 9:34-9:35 0 0 P=ok
+6 "ERROR" 65535 nx-eh - 153-172 9:35-10:17 3 2 P=ok N=1,2
+7 ":" 23 ----- - 153-154 9:35-9:36 0 0 P=ok
+7 "comment" 99 nx--- - 159-171 10:4-10:16 0 0 P=ok
+7 "ERROR" 65535 n--e- - 171-172 10:16-10:17 0 0 P=ok
+6 "identifier" 1 n---- argument 172-174 10:17-10:19 0 0 P=ok
+1 "not in" 193 ----h - 175-211 10:20-10:56 3 1 P=ok N=1
+2 "not" 55 ----- - 175-178 10:20-10:23 0 0 P=ok
+2 "ERROR" 65535 nx-eh - 179-208 10:24-10:53 5 5 P=ok N=0,1,2,3,4
+3 "identifier" 1 n---- - 179-187 10:24-10:32 0 0 P=ok
+3 "identifier" 1 n---- - 188-190 10:33-10:35 0 0 P=ok
+3 "identifier" 1 n---- - 191-196 10:36-10:41 0 0 P=ok
+3 "identifier" 1 n---- - 197-199 10:42-10:44 0 0 P=ok
+3 "identifier" 1 n---- - 200-208 10:45-10:53 0 0 P=ok
+2 "in" 30 ----- - 209-211 10:54-10:56 0 0 P=ok
+1 "ERROR" 65535 nx-eh - 212-341 10:57-19:5 16 13 P=ok N=0,1,2,3,4,5,6,8,9,11,12,14,15
+2 "identifier" 1 n---- - 212-214 10:57-10:59 0 0 P=ok
+2 "identifier" 1 n---- - 215-220 10:60-10:65 0 0 P=ok
+2 "identifier" 1 n---- - 221-225 10:66-10:70 0 0 P=ok
+2 "identifier" 1 n---- - 226-228 10:71-10:73 0 0 P=ok
+2 "comment" 99 nx--- - 229-293 11:0-11:64 0 0 P=ok
+2 "comment" 99 nx--- - 294-314 12:0-12:20 0 0 P=ok
+2 "identifier" 1 n---- - 316-317 14:0-14:1 0 0 P=ok
+2 "=" 44 ----- - 318-319 14:2-14:3 0 0 P=ok
+2 "integer" 93 n---- - 320-321 14:4-14:5 0 0 P=ok
+2 "identifier" 1 n---- - 322-323 15:0-15:1 0 0 P=ok
+2 "=" 44 ----- - 324-325 15:2-15:3 0 0 P=ok
+2 "integer" 93 n---- - 326-327 15:4-15:5 0 0 P=ok
+2 "identifier" 1 n---- - 328-329 16:0-16:1 0 0 P=ok
+2 "=" 44 ----- - 330-331 16:2-16:3 0 0 P=ok
+2 "integer" 93 n---- - 332-333 16:4-16:5 0 0 P=ok
+2 "identifier" 1 n---- - 336-341 19:0-19:5 0 0 P=ok
+1 "identifier" 1 n---- - 342-351 19:6-19:15 0 0 P=ok
+1 "ERROR" 65535 nx-eh - 351-352 19:15-19:16 1 0 P=ok
+2 ":" 23 ----- - 351-352 19:15-19:16 0 0 P=ok
+1 "(" 7 ----- - 353-354 19:17-19:18 0 0 P=ok
+1 "identifier" 1 n---- - 354-360 19:18-19:24 0 0 P=ok
+1 "<" 66 ----- operators 360-361 19:24-19:25 0 0 P=ok
+1 "ERROR" 65535 nx-eh - 361-362 19:25-19:26 1 1 P=ok N=0
+2 "string_start" 104 n---- - 361-362 19:25-19:26 0 0 P=ok
+1 "binary_operator" 191 n---h - 363-392 19:27-20:19 3 2 P=ok left=0[0] operator=1[1] right=2[2] F0=left F1=operator F2=right N=0,2
+2 "integer" 93 n---- left 363-365 19:27-19:29 0 0 P=ok
+2 "-" 49 ----- operator 366-367 19:30-19:31 0 0 P=ok
+2 "unary_operator" 192 n---h right 367-392 19:31-20:19 2 1 P=ok argument=1[1] operator=0[0] F0=operator F1=argument N=1
+3 "-" 49 ----- operator 367-368 19:31-19:32 0 0 P=ok
+3 "unary_operator" 192 n---h argument 368-392 19:32-20:19 2 1 P=ok argument=1[1] operator=0[0] F0=operator F1=argument N=1
+4 "-" 49 ----- operator 368-369 19:32-19:33 0 0 P=ok
+4 "unary_operator" 192 n---h argument 369-392 19:33-20:19 2 1 P=ok argument=1[1] operator=0[0] F0=operator F1=argument N=1
+5 "-" 49 ----- operator 369-370 19:33-19:34 0 0 P=ok
+5 "unary_operator" 192 n---h argument 370-392 19:34-20:19 3 2 P=ok argument=2[2] operator=0[0] F0=operator F2=argument N=1,2
+6 "-" 49 ----- operator 370-371 19:34-19:35 0 0 P=ok
+6 "ERROR" 65535 nx-eh - 371-390 19:35-20:17 3 2 P=ok N=1,2
+7 ":" 23 ----- - 371-372 19:35-19:36 0 0 P=ok
+7 "comment" 99 nx--- - 377-389 20:4-20:16 0 0 P=ok
+7 "ERROR" 65535 n--e- - 389-390 20:16-20:17 0 0 P=ok
+6 "identifier" 1 n---- argument 390-392 20:17-20:19 0 0 P=ok
+1 "not in" 193 ----h operators 393-429 20:20-20:56 3 1 P=ok N=1
+2 "not" 55 ----- - 393-396 20:20-20:23 0 0 P=ok
+2 "ERROR" 65535 nx-eh - 397-426 20:24-20:53 5 5 P=ok N=0,1,2,3,4
+3 "identifier" 1 n---- - 397-405 20:24-20:32 0 0 P=ok
+3 "identifier" 1 n---- - 406-408 20:33-20:35 0 0 P=ok
+3 "identifier" 1 n---- - 409-414 20:36-20:41 0 0 P=ok
+3 "identifier" 1 n---- - 415-417 20:42-20:44 0 0 P=ok
+3 "identifier" 1 n---- - 418-426 20:45-20:53 0 0 P=ok
+2 "in" 30 ----- - 427-429 20:54-20:56 0 0 P=ok
+1 "ERROR" 65535 nx-eh - 430-449 20:57-20:76 4 4 P=ok N=0,1,2,3
+2 "identifier" 1 n---- - 430-432 20:57-20:59 0 0 P=ok
+2 "identifier" 1 n---- - 433-438 20:60-20:65 0 0 P=ok
+2 "identifier" 1 n---- - 439-443 20:66-20:70 0 0 P=ok
+2 "identifier" 1 n---- - 444-449 20:71-20:76 0 0 P=ok
+1 "identifier" 1 n---- - 450-451 20:77-20:78 0 0 P=ok
+1 "<" 66 ----- operators 451-452 20:78-20:79 0 0 P=ok
+1 "identifier" 1 n---- - 452-453 20:79-20:80 0 0 P=ok
+1 ">" 71 ----- - 453-454 20:80-20:81 0 0 P=ok
+1 "{" 52 ----- - 455-456 20:82-20:83 0 0 P=ok
+1 "call" 206 n---h - 460-470 21:2-22:5 3 3 P=ok arguments=2[2] function=0[0] F0=function F2=arguments N=0,1,2
+2 "call" 206 n---- function 460-463 21:2-21:5 2 2 P=ok arguments=1[1] function=0[0] F0=function F1=arguments N=0,1
+3 "identifier" 1 n---- function 460-461 21:2-21:3 0 0 P=ok
+3 "argument_list" 157 n---- arguments 461-463 21:3-21:5 2 0 P=ok
+4 "(" 7 ----- - 461-462 21:3-21:4 0 0 P=ok
+4 ")" 8 ----- - 462-463 21:4-21:5 0 0 P=ok
+2 "ERROR" 65535 nx-eh - 467-468 22:2-22:3 1 1 P=ok N=0
+3 "identifier" 1 n---- - 467-468 22:2-22:3 0 0 P=ok
+2 "argument_list" 157 n---- arguments 468-470 22:3-22:5 2 0 P=ok
+3 "(" 7 ----- - 468-469 22:3-22:4 0 0 P=ok
+3 ")" 8 ----- - 469-470 22:4-22:5 0 0 P=ok
+1 ":" 23 ----- - 470-471 22:5-22:6 0 0 P=ok
+1 "identifier" 1 n---- - 472-473 22:7-22:8 0 0 P=ok
+1 "[" 46 ----- - 477-478 23:2-23:3 0 0 P=ok
+1 "call" 206 n---h - 478-544 23:3-28:5 3 3 P=ok arguments=2[2] function=0[0] F0=function F2=arguments N=0,1,2
+2 "call" 206 n---h function 478-537 23:3-27:5 4 4 P=ok arguments=3[3] function=0[0] F0=function F3=arguments N=0,1,2,3
+3 "call" 206 n---h function 478-502 23:3-24:19 3 3 P=ok arguments=2[2] function=0[0] F0=function F2=arguments N=0,1,2
+4 "call" 206 n---h function 478-493 23:3-24:10 2 2 P=ok arguments=1[1] function=0[0] F0=function F1=arguments N=0,1
+5 "attribute" 203 n---h function 478-482 23:3-23:7 3 2 P=ok attribute=2[2] object=0[0] F0=object F2=attribute N=0,2
+6 "identifier" 1 n---- object 478-481 23:3-23:6 0 0 P=ok
+6 "." 4 ----- - 481-482 23:6-23:7 0 0 P=ok
+6 "identifier" 1 n-m-h attribute 482-482 23:7-23:7 0 0 P=ok
+5 "argument_list" 157 n---- arguments 487-493 24:4-24:10 5 2 P=ok N=1,3
+6 "(" 7 ----- - 487-488 24:4-24:5 0 0 P=ok
+6 "identifier" 1 n---- - 488-489 24:5-24:6 0 0 P=ok
+6 "," 9 ----- - 489-490 24:6-24:7 0 0 P=ok
+6 "identifier" 1 n---- - 491-492 24:8-24:9 0 0 P=ok
+6 ")" 8 ----- - 492-493 24:9-24:10 0 0 P=ok
+4 "ERROR" 65535 nx-eh - 494-495 24:11-24:12 1 0 P=ok
+5 "=" 44 ----- - 494-495 24:11-24:12 0 0 P=ok
+4 "argument_list" 157 n---- arguments 496-502 24:13-24:19 5 2 P=ok N=1,3
+5 "(" 7 ----- - 496-497 24:13-24:14 0 0 P=ok
+5 "identifier" 1 n---- - 497-498 24:14-24:15 0 0 P=ok
+5 "," 9 ----- - 498-499 24:15-24:16 0 0 P=ok
+5 "integer" 93 n---- - 500-501 24:17-24:18 0 0 P=ok
+5 ")" 8 ----- - 501-502 24:18-24:19 0 0 P=ok
+3 "comment" 99 nx--- - 508-531 26:4-26:27 0 0 P=ok
+3 "ERROR" 65535 nx-eh - 534-535 27:2-27:3 1 1 P=ok N=0
+4 "identifier" 1 n---- - 534-535 27:2-27:3 0 0 P=ok
+3 "argument_list" 157 n---- arguments 535-537 27:3-27:5 2 0 P=ok
+4 "(" 7 ----- - 535-536 27:3-27:4 0 0 P=ok
+4 ")" 8 ----- - 536-537 27:4-27:5 0 0 P=ok
+2 "ERROR" 65535 nx-eh - 541-542 28:2-28:3 1 1 P=ok N=0
+3 "identifier" 1 n---- - 541-542 28:2-28:3 0 0 P=ok
+2 "argument_list" 157 n---- arguments 542-544 28:3-28:5 2 0 P=ok
+3 "(" 7 ----- - 542-543 28:3-28:4 0 0 P=ok
+3 ")" 8 ----- - 543-544 28:4-28:5 0 0 P=ok
+1 ":" 23 ----- - 544-545 28:5-28:6 0 0 P=ok
+1 "identifier" 1 n---- - 546-547 28:7-28:8 0 0 P=ok
+1 "[" 46 ----- - 551-552 29:2-29:3 0 0 P=ok
+1 "call" 206 n---h - 552-618 29:3-34:5 3 3 P=ok arguments=2[2] function=0[0] F0=function F2=arguments N=0,1,2
+2 "call" 206 n---h function 552-611 29:3-33:5 4 4 P=ok arguments=3[3] function=0[0] F0=function F3=arguments N=0,1,2,3
+3 "call" 206 n---h function 552-576 29:3-30:19 3 3 P=ok arguments=2[2] function=0[0] F0=function F2=arguments N=0,1,2
+4 "call" 206 n---h function 552-567 29:3-30:10 2 2 P=ok arguments=1[1] function=0[0] F0=function F1=arguments N=0,1
+5 "attribute" 203 n---h function 552-556 29:3-29:7 3 2 P=ok attribute=2[2] object=0[0] F0=object F2=attribute N=0,2
+6 "identifier" 1 n---- object 552-555 29:3-29:6 0 0 P=ok
+6 "." 4 ----- - 555-556 29:6-29:7 0 0 P=ok
+6 "identifier" 1 n-m-h attribute 556-556 29:7-29:7 0 0 P=ok
+5 "argument_list" 157 n---- arguments 561-567 30:4-30:10 5 2 P=ok N=1,3
+6 "(" 7 ----- - 561-562 30:4-30:5 0 0 P=ok
+6 "identifier" 1 n---- - 562-563 30:5-30:6 0 0 P=ok
+6 "," 9 ----- - 563-564 30:6-30:7 0 0 P=ok
+6 "identifier" 1 n---- - 565-566 30:8-30:9 0 0 P=ok
+6 ")" 8 ----- - 566-567 30:9-30:10 0 0 P=ok
+4 "ERROR" 65535 nx-eh - 568-569 30:11-30:12 1 0 P=ok
+5 "=" 44 ----- - 568-569 30:11-30:12 0 0 P=ok
+4 "argument_list" 157 n---- arguments 570-576 30:13-30:19 5 2 P=ok N=1,3
+5 "(" 7 ----- - 570-571 30:13-30:14 0 0 P=ok
+5 "identifier" 1 n---- - 571-572 30:14-30:15 0 0 P=ok
+5 "," 9 ----- - 572-573 30:15-30:16 0 0 P=ok
+5 "integer" 93 n---- - 574-575 30:17-30:18 0 0 P=ok
+5 ")" 8 ----- - 575-576 30:18-30:19 0 0 P=ok
+3 "comment" 99 nx--- - 582-605 32:4-32:27 0 0 P=ok
+3 "ERROR" 65535 nx-eh - 608-609 33:2-33:3 1 1 P=ok N=0
+4 "identifier" 1 n---- - 608-609 33:2-33:3 0 0 P=ok
+3 "argument_list" 157 n---- arguments 609-611 33:3-33:5 2 0 P=ok
+4 "(" 7 ----- - 609-610 33:3-33:4 0 0 P=ok
+4 ")" 8 ----- - 610-611 33:4-33:5 0 0 P=ok
+2 "ERROR" 65535 nx-eh - 615-616 34:2-34:3 1 1 P=ok N=0
+3 "identifier" 1 n---- - 615-616 34:2-34:3 0 0 P=ok
+2 "argument_list" 157 n---- arguments 616-618 34:3-34:5 2 0 P=ok
+3 "(" 7 ----- - 616-617 34:3-34:4 0 0 P=ok
+3 ")" 8 ----- - 617-618 34:4-34:5 0 0 P=ok
+1 ":" 23 ----- - 618-619 34:5-34:6 0 0 P=ok
+1 "subscript" 204 n---- - 620-636 34:7-35:13 4 2 P=ok subscript=2[2] value=0[0] F0=value F2=subscript N=0,2
+2 "identifier" 1 n---- value 620-621 34:7-34:8 0 0 P=ok
+2 "[" 46 ----- - 625-626 35:2-35:3 0 0 P=ok
+2 "slice" 205 n---- subscript 626-635 35:3-35:12 3 2 P=ok N=0,2
+3 "identifier" 1 n---- - 626-627 35:3-35:4 0 0 P=ok
+3 ":" 23 ----- - 627-628 35:4-35:5 0 0 P=ok
+3 "identifier" 1 n---- - 629-635 35:6-35:12 0 0 P=ok
+2 "]" 47 ----- - 635-636 35:12-35:13 0 0 P=ok
+1 ":" 23 ----- - 636-637 35:13-35:14 0 0 P=ok
+1 "identifier" 1 n---- - 638-641 35:15-35:18 0 0 P=ok
+1 "identifier" 1 n---- - 645-646 36:2-36:3 0 0 P=ok
+1 "=" 44 ----- - 647-648 36:4-36:5 0 0 P=ok
+SEXP (ERROR (expression_statement (identifier)) (comment) (comment) (expression_statement (assignment left: (identifier) right: (integer))) (expression_statement (assignment left: (identifier) right: (integer))) (expression_statement (assignment left: (identifier) right: (integer))) (identifier) (identifier) (ERROR (string_start)) (binary_operator left: (integer) right: (unary_operator argument: (unary_operator argument: (unary_operator argument: (unary_operator (ERROR (comment) (UNEXPECTED '\0')) argument: (identifier)))))) (ERROR (identifier) (identifier) (identifier) (identifier) (identifier)) (ERROR (identifier) (identifier) (identifier) (identifier) (comment) (comment) (identifier) (integer) (identifier) (integer) (identifier) (integer) (identifier)) (identifier) (ERROR) (identifier) (ERROR (string_start)) (binary_operator left: (integer) right: (unary_operator argument: (unary_operator argument: (unary_operator argument: (unary_operator (ERROR (comment) (UNEXPECTED '\0')) argument: (identifier)))))) (ERROR (identifier) (identifier) (identifier) (identifier) (identifier)) (ERROR (identifier) (identifier) (identifier) (identifier)) (identifier) (identifier) (call function: (call function: (identifier) arguments: (argument_list)) (ERROR (identifier)) arguments: (argument_list)) (identifier) (call function: (call function: (call function: (call function: (attribute object: (identifier) attribute: (MISSING identifier)) arguments: (argument_list (identifier) (identifier))) (ERROR) arguments: (argument_list (identifier) (integer))) (comment) (ERROR (identifier)) arguments: (argument_list)) (ERROR (identifier)) arguments: (argument_list)) (identifier) (call function: (call function: (call function: (call function: (attribute object: (identifier) attribute: (MISSING identifier)) arguments: (argument_list (identifier) (identifier))) (ERROR) arguments: (argument_list (identifier) (integer))) (comment) (ERROR (identifier)) arguments: (argument_list)) (ERROR (identifier)) arguments: (argument_list)) (subscript value: (identifier) subscript: (slice (identifier) (identifier))) (identifier) (identifier))
