@@ -8,11 +8,14 @@
 
 mod common;
 
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use arborist::{
-    KEPT_HEAP_CHUNKS, Language, LanguageTables, LogType, Parser, Point, SHRINK_CHILDREN,
-    SHRINK_NODES, Tree,
+    DEFAULT_WORK_PER_BYTE, KEPT_HEAP_CHUNKS, Language, LanguageTables, Limits, LogType, Parser,
+    Point, SHRINK_CHILDREN, SHRINK_NODES, Tree,
 };
 
 fn grammar(dir: &str) -> &'static Language {
@@ -280,51 +283,55 @@ fn error_recovery_memory_json() {
     });
 }
 
+/// The inputs of `error_recovery_memory`: (name, grammar, source, slab limit per byte).
+fn error_recovery_cases() -> [(&'static str, &'static str, String, usize); 21] {
+    [
+        ("kotlin_lt", "kotlin", "<".repeat(5000), 128),
+        ("kotlin_rbracket", "kotlin", "]".repeat(5000), 128),
+        // An ERROR node that grows by a few children per token.
+        ("c_define", "c", "#define A( ".repeat(1000), 16),
+        ("cpp_define", "cpp", "#define A( ".repeat(1000), 16),
+        ("c_comment_end", "c", "*/\n".repeat(1000), 64),
+        ("cpp_comment_end", "cpp", "*/\n".repeat(1000), 64),
+        ("csharp_comment_end", "c-sharp", "*/\n".repeat(1000), 64),
+        ("go_comment_end", "go", "*/\n".repeat(1000), 64),
+        ("c_comment_start", "c", "/*\n".repeat(1000), 64),
+        ("cpp_comment_start", "cpp", "/*\n".repeat(1000), 64),
+        ("csharp_comment_start", "c-sharp", "/*\n".repeat(1000), 64),
+        ("go_comment_start", "go", "/*\n".repeat(1000), 64),
+        ("csharp_string", "c-sharp", r#""a "#.repeat(3000), 16),
+        (
+            "csharp_verbatim_string",
+            "c-sharp",
+            r#"@"a "#.repeat(3000),
+            16,
+        ),
+        ("csharp_raw_string", "c-sharp", "\"\"\"\n".repeat(3000), 16),
+        ("ruby_symbol", "ruby", r#":"a "#.repeat(3000), 16),
+        ("verilog_module", "verilog", "module\n".repeat(3000), 16),
+        ("rust_raw_string", "rust", r##"r#"a "##.repeat(3000), 16),
+        // Reduces between the frees of error recovery.
+        (
+            "go_comment_end_string",
+            "go",
+            ("*/\n".repeat(3) + &r#""a "#.repeat(5)).repeat(1500),
+            16,
+        ),
+        // 64 paths at the end of input: accept holds one array at a time.
+        (
+            "cpp_template",
+            "cpp",
+            "std::vector<std::map<int, x = 1;\n".repeat(1000),
+            4,
+        ),
+        ("rust_match_arm", "rust", "x => {\n".repeat(3000), 128),
+    ]
+}
+
 #[test]
 fn error_recovery_memory() {
     common::run_on_big_stack(|| {
-        let cases: [(&str, &str, String, usize); 21] = [
-            ("kotlin_lt", "kotlin", "<".repeat(5000), 128),
-            ("kotlin_rbracket", "kotlin", "]".repeat(5000), 128),
-            // An ERROR node that grows by a few children per token.
-            ("c_define", "c", "#define A( ".repeat(1000), 16),
-            ("cpp_define", "cpp", "#define A( ".repeat(1000), 16),
-            ("c_comment_end", "c", "*/\n".repeat(1000), 64),
-            ("cpp_comment_end", "cpp", "*/\n".repeat(1000), 64),
-            ("csharp_comment_end", "c-sharp", "*/\n".repeat(1000), 64),
-            ("go_comment_end", "go", "*/\n".repeat(1000), 64),
-            ("c_comment_start", "c", "/*\n".repeat(1000), 64),
-            ("cpp_comment_start", "cpp", "/*\n".repeat(1000), 64),
-            ("csharp_comment_start", "c-sharp", "/*\n".repeat(1000), 64),
-            ("go_comment_start", "go", "/*\n".repeat(1000), 64),
-            ("csharp_string", "c-sharp", r#""a "#.repeat(3000), 16),
-            (
-                "csharp_verbatim_string",
-                "c-sharp",
-                r#"@"a "#.repeat(3000),
-                16,
-            ),
-            ("csharp_raw_string", "c-sharp", "\"\"\"\n".repeat(3000), 16),
-            ("ruby_symbol", "ruby", r#":"a "#.repeat(3000), 16),
-            ("verilog_module", "verilog", "module\n".repeat(3000), 16),
-            ("rust_raw_string", "rust", r##"r#"a "##.repeat(3000), 16),
-            // Reduces between the frees of error recovery.
-            (
-                "go_comment_end_string",
-                "go",
-                ("*/\n".repeat(3) + &r#""a "#.repeat(5)).repeat(1500),
-                16,
-            ),
-            // 64 paths at the end of input: accept holds one array at a time.
-            (
-                "cpp_template",
-                "cpp",
-                "std::vector<std::map<int, x = 1;\n".repeat(1000),
-                4,
-            ),
-            ("rust_match_arm", "rust", "x => {\n".repeat(3000), 128),
-        ];
-        for (name, dir, src, limit) in cases {
+        for (name, dir, src, limit) in error_recovery_cases() {
             error_recovery_case(name, dir, src.as_bytes(), limit);
         }
     });
@@ -405,13 +412,16 @@ fn stall_of(lang: &'static Language, src: &[u8]) -> u32 {
     lo
 }
 
+/// An unclosed julia macro block.
+const JULIA_STUCK: &[u8] = b"@testset \"t0\" begin\n    @testset \"t1\" begin\n        l2";
+
 // An unclosed julia macro block retries the same byte without end: 14 s and
 // 1.4 GB with no limit. The stop must leave nothing behind, in this parser
 // or in the heap chunks it hands to the others.
 #[test]
 fn parse_budget_stops() {
     common::run_on_big_stack(|| {
-        let stuck = b"@testset \"t0\" begin\n    @testset \"t1\" begin\n        l2";
+        let stuck = JULIA_STUCK;
         let src = "func f() { g(1, 2, 3) }\n".repeat(5000);
         let src = src.as_bytes();
         let go = grammar("go");
@@ -548,6 +558,246 @@ fn parse_budget_count_stable() {
 fn parse_budget_count_stable_json() {
     let src = r#"[1, 2, {"a": [3, 4}"#.repeat(200);
     budget_count_stable("json", grammar("json"), src.as_bytes());
+}
+
+/// No limit at all.
+const NO_LIMITS: Limits<'static> = Limits {
+    work_per_byte: 0,
+    max_stall: 0,
+    cancel: None,
+};
+
+/// `testdata/fuzz/<name>` from byte `skip` on: the fuzz targets read their options from the
+/// first bytes.
+fn fuzz_source(name: &str, skip: usize) -> Vec<u8> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("testdata/fuzz")
+        .join(name);
+    let data = std::fs::read(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
+    data[skip..].to_vec()
+}
+
+/// Inputs that error recovery retries without end: (name, grammar, source). The zig ones are
+/// fuzz timeouts.
+fn hostile_inputs() -> [(&'static str, &'static str, Vec<u8>); 3] {
+    [
+        (
+            "zig_budget_timeout",
+            "zig",
+            fuzz_source("budget-timeout-334e3243", 5),
+        ),
+        (
+            "zig_parse_timeout",
+            "zig",
+            fuzz_source("parse-timeout-172d6bb6", 1),
+        ),
+        ("julia_macro_block", "julia", JULIA_STUCK.to_vec()),
+    ]
+}
+
+// The default work cap stops the inputs that error recovery retries without end, after at
+// most DEFAULT_WORK_PER_BYTE advance calls per byte, and the stop leaves nothing behind.
+#[test]
+fn parse_stops_hostile() {
+    common::run_on_big_stack(|| {
+        let src = "func f() { g(1, 2, 3) }\n".repeat(5000);
+        let src = src.as_bytes();
+        let go = grammar("go");
+        let want = sexp_of(&mut parser(go), src);
+        for (name, dir, input) in hostile_inputs() {
+            let mut p = parser(grammar(dir));
+            assert!(p.parse(&input).is_none(), "{name}: parsed, want a stop");
+            let (work, len) = (p.last_work(), input.len() as u64);
+            let cap = u64::from(DEFAULT_WORK_PER_BYTE) * (len + 1) + 1;
+            assert!(work <= cap, "{name}: work {work}, cap {cap}");
+            let n = p.heap_chunks();
+            assert!(
+                n <= KEPT_HEAP_CHUNKS,
+                "{name}: {n} heap chunks after the stop"
+            );
+            p.set_language(go).unwrap();
+            assert!(
+                sexp_of(&mut p, src) == want,
+                "{name}: tree differs on the stopped parser"
+            );
+        }
+    });
+}
+
+// A cancel flag set before the parse stops it after one advance call; once cleared, the
+// same parser builds the tree.
+#[test]
+fn parse_with_cancel_set() {
+    let json = grammar("json");
+    let src = br#"{"a": [1, 2.5, true, null, "x"]}"#;
+    let want = sexp_of(&mut parser(json), src);
+    let cancel = AtomicBool::new(true);
+    let limits = Limits {
+        cancel: Some(&cancel),
+        ..Limits::default()
+    };
+    let mut p = parser(json);
+    assert!(p.parse_with(src, &limits).is_none(), "parsed, want a stop");
+    assert_eq!(p.last_work(), 1, "advance calls before the stop");
+    cancel.store(false, Ordering::Relaxed);
+    let tree = p
+        .parse_with(src, &limits)
+        .expect("stopped after the flag was cleared");
+    assert!(
+        tree.root_node().to_sexp() == want,
+        "tree differs after the cancel"
+    );
+}
+
+// A cancel flag set from another thread stops a parse that has no other limit. The julia
+// input is the one `parse_budget_stops` shows to loop through advance calls.
+#[test]
+fn parse_with_cancel_thread() {
+    common::run_on_big_stack(|| {
+        let [.., (name, dir, src)] = hostile_inputs();
+        let mut p = parser(grammar(dir));
+        let cancel = AtomicBool::new(false);
+        let limits = Limits {
+            cancel: Some(&cancel),
+            ..NO_LIMITS
+        };
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                std::thread::sleep(Duration::from_millis(50));
+                cancel.store(true, Ordering::Relaxed);
+            });
+            assert!(p.parse_with(&src, &limits).is_none(), "{name}: parsed");
+        });
+    });
+}
+
+/// Work and time of one parse with no limit, which must finish: (work, length, ns).
+fn census_parse(p: &mut Parser, src: &[u8], name: &str) -> (u64, u64, u128) {
+    let start = Instant::now();
+    assert!(p.parse_with(src, &NO_LIMITS).is_some(), "{name}: stopped");
+    let ns = start.elapsed().as_nanos();
+    (p.last_work(), src.len() as u64, ns)
+}
+
+/// Peak resident memory of the process in kB, from `VmHWM` in `/proc/self/status`; 0 where
+/// there is no such file.
+fn vm_hwm_kb() -> u64 {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    status
+        .lines()
+        .find_map(|l| l.strip_prefix("VmHWM:"))
+        .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
+        .unwrap_or(0)
+}
+
+/// Parses `src` under work_per_byte 1, 2, 4 and on, until it finishes, a step takes over
+/// 20 s or 2 GB, or work_per_byte reaches 2^20.
+fn census_hostile(name: &str, lang: &'static Language, src: &[u8]) {
+    let mut k = 1u32;
+    loop {
+        // Peak memory counts from here (Linux; elsewhere the write fails and is ignored).
+        let _ = std::fs::write("/proc/self/clear_refs", "5");
+        let mut p = parser(lang);
+        let limits = Limits {
+            work_per_byte: k,
+            ..NO_LIMITS
+        };
+        let start = Instant::now();
+        let done = p.parse_with(src, &limits).is_some();
+        let ms = start.elapsed().as_millis();
+        let kb = vm_hwm_kb();
+        println!(
+            "census hostile {name}: per_byte {k} work {} finished {done} ms {ms} vmhwm_kb {kb}",
+            p.last_work()
+        );
+        if done || ms > 20_000 || kb > 2 << 20 || k >= 1 << 20 {
+            break;
+        }
+        k *= 2;
+    }
+}
+
+// The work of every input that must finish, and where a cap stops the ones that never do.
+// The regress corpus and the inputs other tests unwrap `parse` on set DEFAULT_WORK_PER_BYTE;
+// ns per work shows whether the unit follows CPU time. Run it in release with `--ignored
+// --nocapture`.
+#[test]
+#[ignore]
+fn work_census() {
+    common::run_on_big_stack(|| {
+        for dir in common::DIRS {
+            let mut p = parser(grammar(dir));
+            let mut max_work = (0u64, String::new(), 0u64);
+            let mut max_per_byte = (0u64, String::new(), 0u64);
+            let (mut total_work, mut total_ns) = (0u64, 0u128);
+            for golden in common::goldens(dir) {
+                let name = golden.file_stem().unwrap().to_string_lossy().into_owned();
+                let src = std::fs::read(golden.with_extension("")).unwrap();
+                let (work, len, ns) = census_parse(&mut p, &src, &name);
+                total_work += work;
+                total_ns += ns;
+                if work > max_work.0 {
+                    max_work = (work, name.clone(), len);
+                }
+                let per_byte = work.div_ceil(len + 1);
+                if per_byte > max_per_byte.0 {
+                    max_per_byte = (per_byte, name, len);
+                }
+            }
+            println!(
+                "census regress {dir}: max_work {} {} {}; max_per_byte {} {} {}; ns_per_work {}",
+                max_work.0,
+                max_work.1,
+                max_work.2,
+                max_per_byte.0,
+                max_per_byte.1,
+                max_per_byte.2,
+                total_ns / u128::from(total_work.max(1))
+            );
+        }
+
+        let go = "func f() { g(1, 2, 3) }\n";
+        let mut suite: Vec<(&str, &str, String)> = vec![
+            ("json_open", "json", r#"{"a": "b"#.repeat(2500)),
+            ("go_5000", "go", go.repeat(5000)),
+            ("go_20000", "go", go.repeat(20000)),
+            (
+                "go_deep",
+                "go",
+                "func f() {".to_string() + &"g(".repeat(10000),
+            ),
+            (
+                "go_deep_lines",
+                "go",
+                "func f() {".to_string() + &"g(".repeat(10000) + &go.repeat(20000),
+            ),
+            (
+                "go_budget_boundary",
+                "go",
+                "func f() { g(1, 2, 3 }\n".repeat(100),
+            ),
+            (
+                "json_budget_boundary",
+                "json",
+                r#"[1, 2, {"a": [3, 4}"#.repeat(200),
+            ),
+        ];
+        for (name, dir, src, _) in error_recovery_cases() {
+            suite.push((name, dir, src));
+        }
+        for (name, dir, src) in suite {
+            let (work, len, ns) = census_parse(&mut parser(grammar(dir)), src.as_bytes(), name);
+            println!(
+                "census suite {name}: work {work} len {len} per_byte {}; ns_per_work {}",
+                work.div_ceil(len + 1),
+                ns / u128::from(work.max(1))
+            );
+        }
+
+        for (name, dir, src) in hostile_inputs() {
+            census_hostile(name, grammar(dir), &src);
+        }
+    });
 }
 
 // A deep stack's slabs go to the free lists at reset, as children slabs, and

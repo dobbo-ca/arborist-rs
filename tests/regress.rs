@@ -227,7 +227,7 @@ fn summaries_of(cases: Vec<(&'static str, &'static str, String)>) {
             let mut p = Parser::new();
             p.set_language(language(dir)).unwrap();
             let mut sum = SummaryCheck::default();
-            p.parse(src.as_bytes());
+            assert!(p.parse(src.as_bytes()).is_some(), "{name}: stopped");
             add_summaries(&mut errs, name, &p, &mut sum);
             println!(
                 "{name}: {} summaries checked, {} of two heap children, {} that depend on the column, {} resumed",

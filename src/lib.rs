@@ -31,7 +31,7 @@ pub use api::*;
 #[doc(hidden)]
 pub use export::{SummaryCheck, advance_run_matches_reference};
 pub use node::Node;
-pub use parser::{LanguageError, Parser};
+pub use parser::{DEFAULT_WORK_PER_BYTE, LanguageError, Limits, Parser};
 #[doc(hidden)]
 pub use stack::{SHRINK_LINKS, SHRINK_NODES};
 #[doc(hidden)]
