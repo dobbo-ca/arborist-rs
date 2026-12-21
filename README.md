@@ -32,7 +32,7 @@ None.
 | Rule | Here | Reason |
 |---|---|---|
 | Repos private | Public | Owner decision, 2026-11-12. |
-| Tracked in the rust-ports checklist | Tracked in this repo's beads | Owner decision: rust-ports is for image libraries only. |
+| Tracked in the rust-ports checklist | Tracked in this repo's GitHub issues | Owner decision: rust-ports is for image libraries only. |
 | CI on ARC only | GitHub-hosted runners (Linux; macOS for darwin test and release jobs from P2) | Owner decision, 2026-11-24; darwin binaries ship. |
 | No C in the build graph | fuzz/ uses libfuzzer-sys (builds libFuzzer with cc) | test tool only, own workspace, never linked into arborist; same as dobbo-ca/deflate-rs |
 
@@ -42,7 +42,7 @@ CI builds everything: see `ci/Dockerfile` and `.github/workflows/ci.yml` (BuildK
 
 ## Issue tracking
 
-This repo uses [beads](https://github.com/steveyegge/beads): `bd ready`, `bd update <id> --claim`, `bd close <id>`, then `bd dolt push`. A fresh clone gets the issues with `bd dolt pull`.
+Work is tracked in GitHub issues: `gh issue list`, `gh issue view <n>`, `gh issue create`. Put `Fixes #<n>` in the PR body so the merge closes the issue.
 
 ## Licence
 
