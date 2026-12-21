@@ -44,6 +44,26 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
     CARGO_TARGET_DIR=/gen-target cargo build --locked --release -p gengrammar \
     && /gen-target/release/gengrammar --lock grammars/grammars.lock --src /parsers --out /out -j 4
 
+# The C runtime through py-tree-sitter (parity/py/tsdump.py), for scala and swift: gositter v0.2.0
+# has scala v0.26.0 and no swift, so the Go oracles cannot check them. First the tool must equal the
+# C goldens of go, json and python (the same grammar versions), which proves the dump format; then
+# it dumps the scala and swift inputs. Those dumps are the scala and swift goldens: `ci` checks the
+# committed ones against them, and the gen job uploads them (gen-out regress/).
+FROM python:3.12-slim-bookworm AS py-oracle
+# The "C" locale, as the C goldens (go-tree-sitter never calls setlocale): Python sets LC_CTYPE from
+# the environment at startup, and the scanners' isw* functions follow it.
+ENV LC_ALL=C PYTHONCOERCECLOCALE=0
+COPY parity/py/requirements.txt /py/requirements.txt
+RUN pip install --no-cache-dir --only-binary :all: --require-hashes -r /py/requirements.txt
+COPY parity/py/tsdump.py /py/tsdump.py
+COPY testdata/regress /regress
+RUN set -e; bad=0; n=0; for d in go json python; do \
+        python -I /py/tsdump.py $d /regress/$d /py-check/$d; \
+        for f in /regress/$d/*.dump.gz; do n=$((n+1)); b=$(basename "$f" .gz); \
+            gunzip -c "$f" | cmp -s - "/py-check/$d/$b" || { echo "py-oracle: differs from the C golden: $d/$b"; bad=$((bad+1)); }; \
+        done; done; echo "py-oracle: $((n-bad)) of $n C goldens equal"; test "$bad" = 0
+RUN set -e; for d in scala swift; do python -I /py/tsdump.py $d /regress/$d /py-out/$d; done
+
 # The generated files only, for `outputs: type=local` (.github/workflows/gen.yml).
 FROM scratch AS gen-out
 COPY --from=gen /out /
@@ -112,26 +132,6 @@ RUN /gen-target/release/gengrammar --lock grammars/grammars.lock --src /parsers 
 # target dir and no cache mount, so nothing stale is reused.
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
     CARGO_TARGET_DIR=/lex-target GRAMMAR_ORACLE=/oracle-out cargo test --locked --release -p arborist-grammars --test oracle_lex
-
-# The C runtime through py-tree-sitter (parity/py/tsdump.py), for scala and swift: gositter v0.2.0
-# has scala v0.26.0 and no swift, so the Go oracles cannot check them. First the tool must equal the
-# C goldens of go, json and python (the same grammar versions), which proves the dump format; then
-# it dumps the scala and swift inputs. Those dumps are the scala and swift goldens: `ci` checks the
-# committed ones against them, and the gen job uploads them (gen-out regress/).
-FROM python:3.12-slim-bookworm AS py-oracle
-# The "C" locale, as the C goldens (go-tree-sitter never calls setlocale): Python sets LC_CTYPE from
-# the environment at startup, and the scanners' isw* functions follow it.
-ENV LC_ALL=C PYTHONCOERCECLOCALE=0
-COPY parity/py/requirements.txt /py/requirements.txt
-RUN pip install --no-cache-dir --only-binary :all: --require-hashes -r /py/requirements.txt
-COPY parity/py/tsdump.py /py/tsdump.py
-COPY testdata/regress /regress
-RUN set -e; bad=0; n=0; for d in go json python; do \
-        python -I /py/tsdump.py $d /regress/$d /py-check/$d; \
-        for f in /regress/$d/*.dump.gz; do n=$((n+1)); b=$(basename "$f" .gz); \
-            gunzip -c "$f" | cmp -s - "/py-check/$d/$b" || { echo "py-oracle: differs from the C golden: $d/$b"; bad=$((bad+1)); }; \
-        done; done; echo "py-oracle: $((n-bad)) of $n C goldens equal"; test "$bad" = 0
-RUN set -e; for d in scala swift; do python -I /py/tsdump.py $d /regress/$d /py-out/$d; done
 
 # The checks run in the build, so a red check fails the build; a rerun of the same source is a
 # BuildKit cache hit.
