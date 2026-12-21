@@ -17,7 +17,8 @@ RUN find testdata/regress -name '*.dump.gz' -exec gunzip -k {} +
 # than any artifact in such a copy, so it cannot give a stale green.
 # --- Grammar tables (docs/superpowers/plans/2026-11-13-grammars.md, Task 5) ---
 
-# The parser.c of each grammar module in grammars.lock, from the Go module proxy, in the Go module
+# The parser.c of each grammar module in grammars.lock, from the Go module proxy (a pypi.org/<name>
+# module: from the PyPI sdist), in the Go module
 # cache layout (<module>@<version>/<dir>/parser.c). Only the lock is copied, so BuildKit keeps this
 # layer until the lock changes and a normal build does not download again. gengrammar checks each
 # file's sha256 against the lock; a mismatch fails the build.
@@ -26,9 +27,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf
 COPY grammars/grammars.lock /gen/grammars.lock
 RUN set -e; grep -v '^#' /gen/grammars.lock | while read -r pkg module version dir sum; do \
         [ -n "$pkg" ] || continue; \
-        curl -fsSL --retry 3 "https://proxy.golang.org/$module/@v/$version.zip" -o /gen/m.zip; \
-        unzip -q -o /gen/m.zip "$module@$version/$dir/parser.c" -d /parsers; \
-    done; rm /gen/m.zip; test "$(find /parsers -name parser.c | wc -l)" -eq 22
+        case "$module" in \
+        pypi.org/*) n=${module#pypi.org/}; \
+            curl -fsSL --retry 3 "https://pypi.org/packages/source/${n%"${n#?}"}/$n/$n-$version.tar.gz" | tar -xz -C /gen; \
+            mkdir -p "/parsers/$module@$version/$dir"; cp "/gen/$n-$version/$dir/parser.c" "/parsers/$module@$version/$dir/";; \
+        *)  curl -fsSL --retry 3 "https://proxy.golang.org/$module/@v/$version.zip" -o /gen/m.zip; \
+            unzip -q -o /gen/m.zip "$module@$version/$dir/parser.c" -d /parsers;; \
+        esac; \
+    done; rm -f /gen/m.zip; test "$(find /parsers -name parser.c | wc -l)" -eq 22
 
 # gengrammar over all 22 grammars. Its own target dir and no cache mount: the build is small, and a
 # fresh build cannot reuse a stale binary from the shared target cache.

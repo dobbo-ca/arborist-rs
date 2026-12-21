@@ -1,5 +1,7 @@
 # Generated grammars: package, module, version, directory of parser.c, sha256 of parser.c.
 # Copied from gositter v0.2.0 grammars/grammars.lock. Regenerate with the `gen` job of .github/workflows/gen.yml.
+# A module pypi.org/<name> is the PyPI sdist <name>-<version>.tar.gz, as graphifyy installs it
+# (swift: the git tags ship an older ABI 14 parser.c with other symbol numbers).
 bash github.com/tree-sitter/tree-sitter-bash v0.25.1 src 5ad30bb1a260c76df5397490b8bd97e272e62ed9c99be36fa53da959d7667e7f
 c github.com/tree-sitter/tree-sitter-c v0.24.2 src f2883ff9b21f4a5bd5553c1b10366c418947d17a7bc6bf256124a7542f079dd2
 cpp github.com/tree-sitter/tree-sitter-cpp v0.23.4 src 2a35a43b4af6c9f7b69624ac00c2c50808912591450dc79c05dea03ac1bae814
@@ -17,7 +19,7 @@ python github.com/tree-sitter/tree-sitter-python v0.25.0 src a895f10b3cf7b2608f3
 ruby github.com/tree-sitter/tree-sitter-ruby v0.23.1 src 4ce468358b6f4e25a35c8cf6bc0eaf60665bc22d602f8c939323c2347255cd15
 rust github.com/tree-sitter/tree-sitter-rust v0.24.2 src 9602518f9e57919910bf0e777e52f6bfc9325d4c182e998bdb4efd5682b76e4a
 scala github.com/tree-sitter/tree-sitter-scala v0.26.15 src 8333dbd5d38c94695c44604a06ec9563fd68ea406f00bd561d77eed9fcf3736c
-swift github.com/alex-pinkus/tree-sitter-swift v0.0.0-20261004031734-82bb3a533e08 src 5f4fbae2b3af1e2f0dd10270fd787b18ed0107331615c73ca27a13605995da99
+swift pypi.org/tree_sitter_swift 0.7.4 src 1d332e60ec28e6b398db36e06bf05414061dfbbd3e981b33ff1edfd5159e3e08
 tsx github.com/tree-sitter/tree-sitter-typescript v0.23.2 tsx/src 1902cb53fa7ff5179df89b2eea863165e84c8cc866226419dc26921d8c055885
 typescript github.com/tree-sitter/tree-sitter-typescript v0.23.2 typescript/src 74fe453edd70f4eae9af0a1050cbd7943d8971d59165b6aaebbaa0a0b716d1aa
 verilog github.com/tree-sitter/tree-sitter-verilog v1.0.3 src fe014cd25643bea9e380cc358c126359574387f420d9a6e71c1699fc83bfb822
