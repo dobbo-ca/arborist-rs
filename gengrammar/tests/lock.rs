@@ -79,6 +79,7 @@ fn the_real_lock() {
             "ruby",
             "rust",
             "scala",
+            "swift",
             "tsx",
             "typescript",
             "verilog",

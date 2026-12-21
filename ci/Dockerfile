@@ -28,9 +28,9 @@ RUN set -e; grep -v '^#' /gen/grammars.lock | while read -r pkg module version d
         [ -n "$pkg" ] || continue; \
         curl -fsSL --retry 3 "https://proxy.golang.org/$module/@v/$version.zip" -o /gen/m.zip; \
         unzip -q -o /gen/m.zip "$module@$version/$dir/parser.c" -d /parsers; \
-    done; rm /gen/m.zip; test "$(find /parsers -name parser.c | wc -l)" -eq 21
+    done; rm /gen/m.zip; test "$(find /parsers -name parser.c | wc -l)" -eq 22
 
-# gengrammar over all 21 grammars. Its own target dir and no cache mount: the build is small, and a
+# gengrammar over all 22 grammars. Its own target dir and no cache mount: the build is small, and a
 # fresh build cannot reuse a stale binary from the shared target cache.
 FROM src AS gen
 COPY --from=gen-src /parsers /parsers
@@ -97,7 +97,10 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 # gen stage built (its own target dir, no shared cache).
 FROM gen AS grammar-parity
 COPY --from=grammar-oracle /oracle-out /oracle-out
-RUN /gen-target/release/gengrammar --lock grammars/grammars.lock --src /parsers --oracle /oracle-out
+# gositter v0.2.0 has scala v0.26.0 and no swift, so those two are not in the oracle (the py-oracle
+# stage checks their trees against the C runtime instead).
+RUN /gen-target/release/gengrammar --lock grammars/grammars.lock --src /parsers --oracle /oracle-out \
+    bash c cpp csharp golang hcl java javascript json julia kotlin lua php python ruby rust tsx typescript verilog zig
 # The lex oracle (plan Task 8) against the committed lex.rs of all 21 grammars (code form). Its own
 # target dir and no cache mount, so nothing stale is reused.
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
