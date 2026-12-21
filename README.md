@@ -2,7 +2,7 @@
 
 Formerly gositter-rs.
 
-A pure-Rust port of [gositter](https://github.com/dobbo-ca/gositter) v0.2.0 (7a27b30), which is a pure-Go port of the [tree-sitter](https://github.com/tree-sitter/tree-sitter) v0.25.0 runtime, with all 21 grammars gositter ships. The crate is `arborist`. It is the parser under [graphify-rs](https://github.com/dobbo-ca/graphify-rs).
+A pure-Rust port of [gositter](https://github.com/dobbo-ca/gositter) v0.2.0 (7a27b30), which is a pure-Go port of the [tree-sitter](https://github.com/tree-sitter/tree-sitter) v0.25.0 runtime, with the 21 grammars gositter ships (scala at v0.26.15, newer than gositters v0.26.0) and swift 0.7.4. The crate is `arborist`. It is the parser under [graphify-rs](https://github.com/dobbo-ca/graphify-rs).
 
 Status: P0 (CI skeleton). Design: [graphify-rs design](https://github.com/dobbo-ca/graphify-rs/blob/main/docs/superpowers/specs/2026-11-12-graphify-rs-design.md).
 
@@ -17,7 +17,7 @@ A Cargo workspace. Plan: `docs/superpowers/plans/2026-11-13-runtime.md` (runtime
 
 ## Parity
 
-Trees must be C-exact, as in gositter's CONTRACT.md: the 1,423 C-made goldens in `testdata/regress` and the gositter (Go) dump tool are the oracles.
+Trees must be C-exact, as in gositter's CONTRACT.md: the 1,511 C-made goldens in `testdata/regress` and the gositter (Go) dump tool are the oracles. The scala and swift goldens come from the C runtime through py-tree-sitter (`parity/py/tsdump.py`, the `py-oracle` stage), since gositter has neither at these versions.
 
 ## No C
 

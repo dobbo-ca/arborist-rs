@@ -1,7 +1,9 @@
 //! The generated lex functions against gositter's Go ones: every case of the lex oracle
 //! (`gengrammar/oracle/lex`, written to `$GRAMMAR_ORACLE/<g>.lex` and `<g>.lextext`) must give the
 //! same trace digest on the mock lexer. Without GRAMMAR_ORACLE it does nothing. The grammars/<g>/lex.rs
-//! files of all 21 grammars are included as they are (hcl and json have no keyword lexer).
+//! files of the 20 grammars gositter v0.2.0 has at our version are included as they are (hcl and
+//! json have no keyword lexer). scala (v0.26.15 here, v0.26.0 in gositter) and swift (not in
+//! gositter) are checked by their trees in the py-oracle stage instead.
 
 #[path = "common/lexmock.rs"]
 mod lexmock;
@@ -53,9 +55,6 @@ mod ruby;
 #[rustfmt::skip]
 #[path = "../rust/lex.rs"]
 mod rust;
-#[rustfmt::skip]
-#[path = "../scala/lex.rs"]
-mod scala;
 #[rustfmt::skip]
 #[path = "../tsx/lex.rs"]
 mod tsx;
@@ -364,17 +363,6 @@ fn rust() {
         &[
             ("lex", rust::lex::<MockLexer> as LexFn),
             ("kw", rust::lex_keywords::<MockLexer> as LexFn),
-        ],
-    );
-}
-
-#[test]
-fn scala() {
-    check(
-        "scala",
-        &[
-            ("lex", scala::lex::<MockLexer> as LexFn),
-            ("kw", scala::lex_keywords::<MockLexer> as LexFn),
         ],
     );
 }

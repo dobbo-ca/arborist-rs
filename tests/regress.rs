@@ -1,6 +1,7 @@
-//! The regress corpus: 1,423 cases with the C runtime's dump of each (gositter
-//! `regress_test.go`): the corpus that CI unzips, and the replay of each case against its
-//! dump for all 21 grammars.
+//! The regress corpus: 1,511 cases with the C runtime's dump of each (gositter
+//! `regress_test.go`, plus swift): the corpus that CI unzips, and the replay of each case
+//! against its dump for all 22 grammars. The scala and swift dumps are from the py-oracle stage
+//! of ci/Dockerfile (the C runtime through py-tree-sitter).
 
 mod common;
 
@@ -9,8 +10,8 @@ use std::path::PathBuf;
 
 use arborist::{FieldId, Language, Node, Parser, SummaryCheck, TreeCursor};
 
-/// Cases per directory, from gositter v0.2.0 `testdata/regress`.
-const CASES: [(&str, usize); 21] = [
+/// Cases per directory, from gositter v0.2.0 `testdata/regress`; swift is ours.
+const CASES: [(&str, usize); 22] = [
     ("bash", 65),
     ("c", 50),
     ("cpp", 85),
@@ -28,6 +29,7 @@ const CASES: [(&str, usize); 21] = [
     ("ruby", 70),
     ("rust", 85),
     ("scala", 78),
+    ("swift", 88),
     ("tsx", 78),
     ("typescript", 65),
     ("verilog", 61),
@@ -58,7 +60,7 @@ fn corpus_is_complete_and_unzipped() {
         }
         total += goldens.len();
     }
-    assert_eq!(total, 1423);
+    assert_eq!(total, 1511);
     assert_eq!(CASES.len(), common::DIRS.len());
 }
 
@@ -200,6 +202,7 @@ regress_wired! {
     regress_ruby => "ruby",
     regress_rust => "rust",
     regress_scala => "scala",
+    regress_swift => "swift",
     regress_tsx => "tsx",
     regress_typescript => "typescript",
     regress_verilog => "verilog",

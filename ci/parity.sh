@@ -28,6 +28,8 @@ run() {
 }
 
 for d in $($go list); do
+    # gositter v0.2.0 has scala v0.26.0; arborist has v0.26.15, checked by the py-oracle stage.
+    [ "$d" = scala ] && { echo "parity: skipped $d (newer than gositter v0.2.0)"; continue; }
     case "$have" in
     *" $d "*) ;;
     *) echo "parity: skipped $d (no Rust grammar yet)"; continue ;;

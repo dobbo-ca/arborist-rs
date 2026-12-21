@@ -17,7 +17,8 @@ RUN find testdata/regress -name '*.dump.gz' -exec gunzip -k {} +
 # than any artifact in such a copy, so it cannot give a stale green.
 # --- Grammar tables (docs/superpowers/plans/2026-11-13-grammars.md, Task 5) ---
 
-# The parser.c of each grammar module in grammars.lock, from the Go module proxy, in the Go module
+# The parser.c of each grammar module in grammars.lock, from the Go module proxy (a pypi.org/<name>
+# module: from the PyPI sdist), in the Go module
 # cache layout (<module>@<version>/<dir>/parser.c). Only the lock is copied, so BuildKit keeps this
 # layer until the lock changes and a normal build does not download again. gengrammar checks each
 # file's sha256 against the lock; a mismatch fails the build.
@@ -26,11 +27,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf
 COPY grammars/grammars.lock /gen/grammars.lock
 RUN set -e; grep -v '^#' /gen/grammars.lock | while read -r pkg module version dir sum; do \
         [ -n "$pkg" ] || continue; \
-        curl -fsSL --retry 3 "https://proxy.golang.org/$module/@v/$version.zip" -o /gen/m.zip; \
-        unzip -q -o /gen/m.zip "$module@$version/$dir/parser.c" -d /parsers; \
-    done; rm /gen/m.zip; test "$(find /parsers -name parser.c | wc -l)" -eq 21
+        case "$module" in \
+        pypi.org/*) n=${module#pypi.org/}; \
+            curl -fsSL --retry 3 "https://pypi.org/packages/source/${n%"${n#?}"}/$n/$n-$version.tar.gz" | tar -xz -C /gen; \
+            mkdir -p "/parsers/$module@$version/$dir"; cp "/gen/$n-$version/$dir/parser.c" "/parsers/$module@$version/$dir/";; \
+        *)  curl -fsSL --retry 3 "https://proxy.golang.org/$module/@v/$version.zip" -o /gen/m.zip; \
+            unzip -q -o /gen/m.zip "$module@$version/$dir/parser.c" -d /parsers;; \
+        esac; \
+    done; rm -f /gen/m.zip; test "$(find /parsers -name parser.c | wc -l)" -eq 22
 
-# gengrammar over all 21 grammars. Its own target dir and no cache mount: the build is small, and a
+# gengrammar over all 22 grammars. Its own target dir and no cache mount: the build is small, and a
 # fresh build cannot reuse a stale binary from the shared target cache.
 FROM src AS gen
 COPY --from=gen-src /parsers /parsers
@@ -38,9 +44,30 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
     CARGO_TARGET_DIR=/gen-target cargo build --locked --release -p gengrammar \
     && /gen-target/release/gengrammar --lock grammars/grammars.lock --src /parsers --out /out -j 4
 
+# The C runtime through py-tree-sitter (parity/py/tsdump.py), for scala and swift: gositter v0.2.0
+# has scala v0.26.0 and no swift, so the Go oracles cannot check them. First the tool must equal the
+# C goldens of go, json and python (the same grammar versions), which proves the dump format; then
+# it dumps the scala and swift inputs. Those dumps are the scala and swift goldens: `ci` checks the
+# committed ones against them, and the gen job uploads them (gen-out regress/).
+FROM python:3.12-slim-bookworm AS py-oracle
+# The "C" locale, as the C goldens (go-tree-sitter never calls setlocale): Python sets LC_CTYPE from
+# the environment at startup, and the scanners' isw* functions follow it.
+ENV LC_ALL=C PYTHONCOERCECLOCALE=0
+COPY parity/py/requirements.txt /py/requirements.txt
+RUN pip install --no-cache-dir --only-binary :all: --require-hashes -r /py/requirements.txt
+COPY parity/py/tsdump.py /py/tsdump.py
+COPY testdata/regress /regress
+RUN set -e; bad=0; n=0; for d in go json python; do \
+        python -I /py/tsdump.py $d /regress/$d /py-check/$d; \
+        for f in /regress/$d/*.dump.gz; do n=$((n+1)); b=$(basename "$f" .gz); \
+            gunzip -c "$f" | cmp -s - "/py-check/$d/$b" || { echo "py-oracle: differs from the C golden: $d/$b"; bad=$((bad+1)); }; \
+        done; done; echo "py-oracle: $((n-bad)) of $n C goldens equal"; test "$bad" = 0
+RUN set -e; for d in scala swift; do python -I /py/tsdump.py $d /regress/$d /py-out/$d; done
+
 # The generated files only, for `outputs: type=local` (.github/workflows/gen.yml).
 FROM scratch AS gen-out
 COPY --from=gen /out /
+COPY --from=py-oracle /py-out /regress
 
 # The committed grammar tables must be exactly what gen makes from grammars.lock (plan Task 5): a
 # stale, missing or extra generated file fails `test` and is named. Regenerate with the gen job of
@@ -97,7 +124,10 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 # gen stage built (its own target dir, no shared cache).
 FROM gen AS grammar-parity
 COPY --from=grammar-oracle /oracle-out /oracle-out
-RUN /gen-target/release/gengrammar --lock grammars/grammars.lock --src /parsers --oracle /oracle-out
+# gositter v0.2.0 has scala v0.26.0 and no swift, so those two are not in the oracle (the py-oracle
+# stage checks their trees against the C runtime instead).
+RUN /gen-target/release/gengrammar --lock grammars/grammars.lock --src /parsers --oracle /oracle-out \
+    bash c cpp csharp golang hcl java javascript json julia kotlin lua php python ruby rust tsx typescript verilog zig
 # The lex oracle (plan Task 8) against the committed lex.rs of all 21 grammars (code form). Its own
 # target dir and no cache mount, so nothing stale is reused.
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
@@ -108,6 +138,12 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
 FROM src AS ci
 # The regeneration diff (gen-check) is part of `test`.
 COPY --from=gen-check /ok /tmp/gen-ok
+# The committed scala and swift goldens are the C runtime's dumps (py-oracle).
+COPY --from=py-oracle /py-out /py-out
+RUN set -e; bad=0; for d in scala swift; do \
+        for f in /py-out/$d/*.dump; do cmp -s "$f" "testdata/regress/$d/$(basename "$f")" || { echo "py-oracle: stale or missing golden: $d/$(basename "$f")"; bad=1; }; done; \
+        for f in testdata/regress/$d/*.dump; do test -f "/py-out/$d/$(basename "$f")" || { echo "py-oracle: no input for golden: $f"; bad=1; }; done; \
+    done; test "$bad" = 0
 # fmt reads only the sources: no cache mount, so it never waits for one.
 RUN cargo fmt --all --check
 # The hand-written scanners sit in generated grammar modules that cargo fmt skips (#[rustfmt::skip]),
@@ -139,14 +175,15 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     go vet ./cmd/gsdump && go build -o /out/gsdump ./cmd/gsdump && GOARCH=arm64 go build -o /out/gsdump-arm64 ./cmd/gsdump
 
 # The Go oracle must equal the C goldens first: a red here is an oracle problem, not a port bug.
+# scala and swift goldens are the py-oracle's (gositter v0.2.0 has scala v0.26.0 and no swift).
 # Then the mutants of every regress input (gsdump gen, seed 1), and every 10th of them for
 # parity-arm64.
 FROM go-oracle AS go-run
 COPY testdata/regress /regress
 RUN set -e; for d in $(/out/gsdump list); do /out/gsdump dump $d /regress/$d /go-c/$d; done; \
-    n=0; bad=0; for f in $(find /regress -name '*.dump.gz' | sort); do r=${f#/regress/}; n=$((n+1)); \
+    n=0; bad=0; for f in $(find /regress -name '*.dump.gz' ! -path '/regress/scala/*' ! -path '/regress/swift/*' | sort); do r=${f#/regress/}; n=$((n+1)); \
         gunzip -c "$f" | cmp -s - "/go-c/${r%.gz}" || { echo "go-run: Go differs from C: $r"; bad=$((bad+1)); }; done; \
-    echo "go-run: $((n-bad)) of $n goldens equal"; test "$bad" = 0 && test "$n" = 1423
+    echo "go-run: $((n-bad)) of $n goldens equal"; test "$bad" = 0 && test "$n" = 1345
 RUN set -e; /out/gsdump gen /regress /extra; for d in $(ls /extra); do mkdir -p /extra10/$d; \
         ls /extra/$d | awk 'NR % 10 == 1' | while read -r f; do cp "/extra/$d/$f" /extra10/$d/; done; done; \
     echo "go-run: $(find /extra -type f | wc -l) mutants, $(find /extra10 -type f | wc -l) for arm64"

@@ -1,5 +1,5 @@
 //! gositter `dense_test.go`: the row-displacement small parse table must answer every lookup
-//! as the C scan does, for all 21 grammars.
+//! as the C scan does, for all 22 grammars.
 
 mod common;
 
