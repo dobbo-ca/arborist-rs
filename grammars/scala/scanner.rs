@@ -353,9 +353,7 @@ fn scan_string_content(
                 }
                 // With every symbol valid (error recovery) this runs outside
                 // a string; a newline or the end of input stops it.
-            } else if lexer.lookahead == ch('\n') && !is_multiline {
-                return false;
-            } else if lexer.eof() {
+            } else if (lexer.lookahead == ch('\n') && !is_multiline) || lexer.eof() {
                 return false;
             } else {
                 advance(lexer);
@@ -1435,11 +1433,11 @@ impl Scanner {
                         return false;
                     }
                 }
-                Some('|' | '&') => {
-                    if self.after_colon_eol == 0 && is_leading_infix_continuation(lexer, &mut false)
-                    {
-                        return false;
-                    }
+                Some('|' | '&')
+                    if self.after_colon_eol == 0
+                        && is_leading_infix_continuation(lexer, &mut false) =>
+                {
+                    return false;
                 }
                 _ => {}
             }

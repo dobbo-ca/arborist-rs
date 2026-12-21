@@ -984,14 +984,14 @@ impl arborist::ExternalScanner for Scanner {
             },
         );
 
-        if let Some(operator_result) = saw_operator {
-            if !has_ws_result || is_cross_semi_token(operator_result) {
-                lexer.result_symbol = operator_result;
-                if has_ws_result {
-                    lexer.mark_end();
-                }
-                return true;
+        if let Some(operator_result) = saw_operator
+            && (!has_ws_result || is_cross_semi_token(operator_result))
+        {
+            lexer.result_symbol = operator_result;
+            if has_ws_result {
+                lexer.mark_end();
             }
+            return true;
         }
 
         if has_ws_result {
