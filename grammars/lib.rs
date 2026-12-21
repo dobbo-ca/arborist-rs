@@ -43,6 +43,8 @@ pub mod rust;
 #[rustfmt::skip]
 pub mod scala;
 #[rustfmt::skip]
+pub mod swift;
+#[rustfmt::skip]
 pub mod tsx;
 #[rustfmt::skip]
 pub mod typescript;

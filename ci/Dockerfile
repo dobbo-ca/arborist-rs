@@ -47,6 +47,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
 # The generated files only, for `outputs: type=local` (.github/workflows/gen.yml).
 FROM scratch AS gen-out
 COPY --from=gen /out /
+COPY --from=py-oracle /py-out /regress
 
 # The committed grammar tables must be exactly what gen makes from grammars.lock (plan Task 5): a
 # stale, missing or extra generated file fails `test` and is named. Regenerate with the gen job of
@@ -112,11 +113,37 @@ RUN /gen-target/release/gengrammar --lock grammars/grammars.lock --src /parsers 
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
     CARGO_TARGET_DIR=/lex-target GRAMMAR_ORACLE=/oracle-out cargo test --locked --release -p arborist-grammars --test oracle_lex
 
+# The C runtime through py-tree-sitter (parity/py/tsdump.py), for scala and swift: gositter v0.2.0
+# has scala v0.26.0 and no swift, so the Go oracles cannot check them. First the tool must equal the
+# C goldens of go, json and python (the same grammar versions), which proves the dump format; then
+# it dumps the scala and swift inputs. Those dumps are the scala and swift goldens: `ci` checks the
+# committed ones against them, and the gen job uploads them (gen-out regress/).
+FROM python:3.12-slim-bookworm AS py-oracle
+# The "C" locale, as the C goldens (go-tree-sitter never calls setlocale): Python sets LC_CTYPE from
+# the environment at startup, and the scanners' isw* functions follow it.
+ENV LC_ALL=C PYTHONCOERCECLOCALE=0
+COPY parity/py/requirements.txt /py/requirements.txt
+RUN pip install --no-cache-dir --only-binary :all: --require-hashes -r /py/requirements.txt
+COPY parity/py/tsdump.py /py/tsdump.py
+COPY testdata/regress /regress
+RUN set -e; bad=0; n=0; for d in go json python; do \
+        python -I /py/tsdump.py $d /regress/$d /py-check/$d; \
+        for f in /regress/$d/*.dump.gz; do n=$((n+1)); b=$(basename "$f" .gz); \
+            gunzip -c "$f" | cmp -s - "/py-check/$d/$b" || { echo "py-oracle: differs from the C golden: $d/$b"; bad=$((bad+1)); }; \
+        done; done; echo "py-oracle: $((n-bad)) of $n C goldens equal"; test "$bad" = 0
+RUN set -e; for d in scala swift; do python -I /py/tsdump.py $d /regress/$d /py-out/$d; done
+
 # The checks run in the build, so a red check fails the build; a rerun of the same source is a
 # BuildKit cache hit.
 FROM src AS ci
 # The regeneration diff (gen-check) is part of `test`.
 COPY --from=gen-check /ok /tmp/gen-ok
+# The committed scala and swift goldens are the C runtime's dumps (py-oracle).
+COPY --from=py-oracle /py-out /py-out
+RUN set -e; bad=0; for d in scala swift; do \
+        for f in /py-out/$d/*.dump; do cmp -s "$f" "testdata/regress/$d/$(basename "$f")" || { echo "py-oracle: stale or missing golden: $d/$(basename "$f")"; bad=1; }; done; \
+        for f in testdata/regress/$d/*.dump; do test -f "/py-out/$d/$(basename "$f")" || { echo "py-oracle: no input for golden: $f"; bad=1; }; done; \
+    done; test "$bad" = 0
 # fmt reads only the sources: no cache mount, so it never waits for one.
 RUN cargo fmt --all --check
 # The hand-written scanners sit in generated grammar modules that cargo fmt skips (#[rustfmt::skip]),
@@ -148,14 +175,15 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     go vet ./cmd/gsdump && go build -o /out/gsdump ./cmd/gsdump && GOARCH=arm64 go build -o /out/gsdump-arm64 ./cmd/gsdump
 
 # The Go oracle must equal the C goldens first: a red here is an oracle problem, not a port bug.
+# scala and swift goldens are the py-oracle's (gositter v0.2.0 has scala v0.26.0 and no swift).
 # Then the mutants of every regress input (gsdump gen, seed 1), and every 10th of them for
 # parity-arm64.
 FROM go-oracle AS go-run
 COPY testdata/regress /regress
 RUN set -e; for d in $(/out/gsdump list); do /out/gsdump dump $d /regress/$d /go-c/$d; done; \
-    n=0; bad=0; for f in $(find /regress -name '*.dump.gz' | sort); do r=${f#/regress/}; n=$((n+1)); \
+    n=0; bad=0; for f in $(find /regress -name '*.dump.gz' ! -path '/regress/scala/*' ! -path '/regress/swift/*' | sort); do r=${f#/regress/}; n=$((n+1)); \
         gunzip -c "$f" | cmp -s - "/go-c/${r%.gz}" || { echo "go-run: Go differs from C: $r"; bad=$((bad+1)); }; done; \
-    echo "go-run: $((n-bad)) of $n goldens equal"; test "$bad" = 0 && test "$n" = 1423
+    echo "go-run: $((n-bad)) of $n goldens equal"; test "$bad" = 0 && test "$n" = 1345
 RUN set -e; /out/gsdump gen /regress /extra; for d in $(ls /extra); do mkdir -p /extra10/$d; \
         ls /extra/$d | awk 'NR % 10 == 1' | while read -r f; do cp "/extra/$d/$f" /extra10/$d/; done; done; \
     echo "go-run: $(find /extra -type f | wc -l) mutants, $(find /extra10 -type f | wc -l) for arm64"

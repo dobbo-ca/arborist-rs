@@ -1,0 +1,2 @@
+
+_ = contents[Int(prefix)!...]

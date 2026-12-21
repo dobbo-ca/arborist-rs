@@ -1,0 +1,9 @@
+# The C runtime and the grammar wheels of the py-oracle stage (ci/Dockerfile), linux x86_64,
+# CPython 3.12. tree-sitter-scala and tree-sitter-swift are the versions graphifyy 0.9.126 resolves;
+# go, json and python are the versions in grammars/grammars.lock, for the check against the C goldens.
+tree-sitter==0.25.2 --hash=sha256:b43a9e4c89d4d0839de27cd4d6902d33396de700e9ff4c5ab7631f277a85ead9
+tree-sitter-scala==0.26.15 --hash=sha256:ec8abf2870550c1358a40aa5e7b31eca3e86fed378790dd5871be0606b06083f
+tree-sitter-swift==0.7.4 --hash=sha256:d11d15a479d7d3b14c7fc526b4daab107995feca5752936fec5c60cc7fa6fe4d
+tree-sitter-go==0.25.0 --hash=sha256:04b3b3cb4aff18e74e28d49b716c6f24cb71ddfdd66768987e26e4d0fa812f74
+tree-sitter-json==0.24.8 --hash=sha256:85cca779872f7278f3a74eb38533d34b9c4de4fd548615e3361fa64fe350ad0a
+tree-sitter-python==0.25.0 --hash=sha256:86f118e5eecad616ecdb81d171a36dde9bef5a0b21ed71ea9c3e390813c3baf5
