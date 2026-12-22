@@ -132,13 +132,14 @@ fn read_names(b: &[u8]) -> io::Result<Vec<String>> {
 /// `FieldNames.bin` and `counts.txt`.
 pub fn read_oracle_dir(dir: &Path) -> io::Result<OracleData> {
     let mut d = OracleData::default();
+    // nosemgrep: rust.actix.path-traversal.tainted-path.tainted-path -- developer tool, paths come from its own command line
     for e in std::fs::read_dir(dir)? {
         let path = e?.path();
         let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
             continue;
         };
         if let Some(field) = name.strip_suffix(".bin") {
-            let bytes = std::fs::read(&path)?;
+            let bytes = std::fs::read(&path)?; // nosemgrep: rust.actix.path-traversal.tainted-path.tainted-path -- developer tool, paths come from its own command line
             match field {
                 "SymbolNames" => d.symbol_names = read_names(&bytes)?,
                 "FieldNames" => d.field_names = read_names(&bytes)?,
@@ -147,6 +148,7 @@ pub fn read_oracle_dir(dir: &Path) -> io::Result<OracleData> {
                 }
             }
         } else if name == "counts.txt" {
+            // nosemgrep: rust.actix.path-traversal.tainted-path.tainted-path -- developer tool, paths come from its own command line
             for line in std::fs::read_to_string(&path)?.lines() {
                 let (k, v) = line
                     .split_once(' ')
