@@ -31,7 +31,7 @@ import (
 	"bufio"
 	"flag"
 	"fmt"
-	"math/rand"
+	"math/rand" // nosemgrep: go.lang.security.audit.crypto.math_random.math-random-used -- seeded, reproducible test inputs
 	"os"
 	"path/filepath"
 	"regexp"
@@ -106,7 +106,7 @@ func lexSource(src string) (states []uint16, points []int32) {
 	seen := map[int32]bool{}
 	for _, line := range strings.Split(src, "\n") {
 		if m := caseRE.FindStringSubmatch(line); m != nil {
-			n, _ := strconv.Atoi(m[1])
+			n, _ := strconv.Atoi(m[1]) // nosemgrep: trailofbits.go.string-to-int-signedness-cast.string-to-int-signedness-cast -- small state numbers from generated code
 			states = append(states, uint16(n))
 			continue
 		}

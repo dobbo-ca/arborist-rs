@@ -19,7 +19,7 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
-	"math/rand"
+	"math/rand" // nosemgrep: go.lang.security.audit.crypto.math_random.math-random-used -- seeded, reproducible test inputs
 	"os"
 	"path/filepath"
 	"sort"
