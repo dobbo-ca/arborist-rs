@@ -106,7 +106,10 @@ func lexSource(src string) (states []uint16, points []int32) {
 	seen := map[int32]bool{}
 	for _, line := range strings.Split(src, "\n") {
 		if m := caseRE.FindStringSubmatch(line); m != nil {
-			n, _ := strconv.Atoi(m[1]) // nosemgrep: trailofbits.go.string-to-int-signedness-cast.string-to-int-signedness-cast -- small state numbers from generated code
+			n, err := strconv.ParseUint(m[1], 10, 16)
+			if err != nil {
+				panic(err)
+			}
 			states = append(states, uint16(n))
 			continue
 		}
