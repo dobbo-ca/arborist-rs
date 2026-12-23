@@ -4,11 +4,11 @@ Formerly gositter-rs.
 
 A pure-Rust port of [gositter](https://github.com/dobbo-ca/gositter) v0.2.0 (7a27b30), which is a pure-Go port of the [tree-sitter](https://github.com/tree-sitter/tree-sitter) v0.25.0 runtime, with the 21 grammars gositter ships (scala at v0.26.15, newer than gositters v0.26.0) and swift 0.7.4. The crate is `arborist`. It is the parser under [graphify-rs](https://github.com/dobbo-ca/graphify-rs).
 
-Status: P0 (CI skeleton). Design: [graphify-rs design](https://github.com/dobbo-ca/graphify-rs/blob/main/docs/superpowers/specs/2026-11-12-graphify-rs-design.md).
+Status: P0 (CI skeleton).
 
 ## Layout
 
-A Cargo workspace. Plan: `docs/superpowers/plans/2026-11-13-runtime.md` (runtime) and `docs/superpowers/plans/2026-11-13-grammars.md` (gengrammar, grammars, scanners).
+A Cargo workspace.
 
 | Path | Package | Contents |
 |---|---|---|
@@ -17,7 +17,7 @@ A Cargo workspace. Plan: `docs/superpowers/plans/2026-11-13-runtime.md` (runtime
 
 ## Parity
 
-Trees must be C-exact, as in gositter's CONTRACT.md: the 1,511 C-made goldens in `testdata/regress` and the gositter (Go) dump tool are the oracles. The scala and swift goldens come from the C runtime through py-tree-sitter (`parity/py/tsdump.py`, the `py-oracle` stage), since gositter has neither at these versions.
+Trees must be C-exact, as in gositter's CONTRACT.md: the 1,461 C-made goldens in `testdata/regress` and the gositter (Go) dump tool are the oracles. The scala and swift goldens come from the C runtime through py-tree-sitter (`parity/py/tsdump.py`, the `py-oracle` stage), since gositter has neither at these versions.
 
 ## No C
 
@@ -27,14 +27,11 @@ No `cc`, `bindgen`, `-sys` crate or FFI to C. `deny.toml` bans `cc`, `cmake`, `b
 
 None.
 
-## Differences from the dobbo-ca/rust-ports conventions
+## Design choices
 
-| Rule | Here | Reason |
-|---|---|---|
-| Repos private | Public | Owner decision, 2026-11-12. |
-| Tracked in the rust-ports checklist | Tracked in this repo's GitHub issues | Owner decision: rust-ports is for image libraries only. |
-| CI on ARC only | GitHub-hosted runners (Linux; macOS for darwin test and release jobs from P2) | Owner decision, 2026-11-24; darwin binaries ship. |
-| No C in the build graph | fuzz/ uses libfuzzer-sys (builds libFuzzer with cc) | test tool only, own workspace, never linked into arborist; same as dobbo-ca/deflate-rs |
+| Choice | Reason |
+|---|---|
+| `fuzz/` uses `libfuzzer-sys` (builds libFuzzer with `cc`) | A test tool only, in its own workspace, never linked into arborist; same as dobbo-ca/deflate-rs. |
 
 ## Building
 

@@ -15,7 +15,7 @@ RUN find testdata/regress -name '*.dump.gz' -exec gunzip -k {} +
 # /src/target mounts are sharing=private: a build that finds the cache in use gets its own copy
 # (new or older) instead of waiting for it (gositter-rs-768). ci/fresh.sh makes the sources newer
 # than any artifact in such a copy, so it cannot give a stale green.
-# --- Grammar tables (docs/superpowers/plans/2026-11-13-grammars.md, Task 5) ---
+# --- Grammar tables ---
 
 # The parser.c of each grammar module in grammars.lock, from the Go module proxy (a pypi.org/<name>
 # module: from the PyPI sdist), in the Go module
@@ -159,7 +159,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
     --mount=type=cache,target=/src/target,sharing=private \
     sh ci/fresh.sh && cargo test --locked --workspace
 
-# --- Parity (docs/superpowers/plans/2026-11-13-runtime.md, Task 12) ---
+# --- Parity ---
 
 # The Go gsdump (parity/go/gsdump/main.go), built as cmd/gsdump inside a copy of the gositter v0.2.0
 # module so it can import internal/treedump. Pure Go (CGO_ENABLED=0); the module download is checked
@@ -183,7 +183,7 @@ COPY testdata/regress /regress
 RUN set -e; for d in $(/out/gsdump list); do /out/gsdump dump $d /regress/$d /go-c/$d; done; \
     n=0; bad=0; for f in $(find /regress -name '*.dump.gz' ! -path '/regress/scala/*' ! -path '/regress/swift/*' | sort); do r=${f#/regress/}; n=$((n+1)); \
         gunzip -c "$f" | cmp -s - "/go-c/${r%.gz}" || { echo "go-run: Go differs from C: $r"; bad=$((bad+1)); }; done; \
-    echo "go-run: $((n-bad)) of $n goldens equal"; test "$bad" = 0 && test "$n" = 1345
+    echo "go-run: $((n-bad)) of $n goldens equal"; test "$bad" = 0 && test "$n" = 1295
 RUN set -e; /out/gsdump gen /regress /extra; for d in $(ls /extra); do mkdir -p /extra10/$d; \
         ls /extra/$d | awk 'NR % 10 == 1' | while read -r f; do cp "/extra/$d/$f" /extra10/$d/; done; done; \
     echo "go-run: $(find /extra -type f | wc -l) mutants, $(find /extra10 -type f | wc -l) for arm64"

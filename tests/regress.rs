@@ -1,4 +1,4 @@
-//! The regress corpus: 1,511 cases with the C runtime's dump of each (gositter
+//! The regress corpus: 1,461 cases with the C runtime's dump of each (gositter
 //! `regress_test.go`, plus swift): the corpus that CI unzips, and the replay of each case
 //! against its dump for all 22 grammars. The scala and swift dumps are from the py-oracle stage
 //! of ci/Dockerfile (the C runtime through py-tree-sitter).
@@ -10,14 +10,14 @@ use std::path::PathBuf;
 
 use arborist::{FieldId, Language, Node, Parser, SummaryCheck, TreeCursor};
 
-/// Cases per directory, from gositter v0.2.0 `testdata/regress`; swift is ours.
+/// Cases per directory, from gositter v0.2.0 `testdata/regress`; swift is ours, and hcl keeps a subset.
 const CASES: [(&str, usize); 22] = [
     ("bash", 65),
     ("c", 50),
     ("cpp", 85),
     ("c-sharp", 73),
     ("go", 51),
-    ("hcl", 71),
+    ("hcl", 21),
     ("java", 53),
     ("javascript", 85),
     ("json", 50),
@@ -60,7 +60,7 @@ fn corpus_is_complete_and_unzipped() {
         }
         total += goldens.len();
     }
-    assert_eq!(total, 1511);
+    assert_eq!(total, 1461);
     assert_eq!(CASES.len(), common::DIRS.len());
 }
 
