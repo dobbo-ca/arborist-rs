@@ -17,7 +17,7 @@ A Cargo workspace.
 
 ## Parity
 
-Trees must be C-exact, as in gositter's CONTRACT.md: the 1,511 C-made goldens in `testdata/regress` and the gositter (Go) dump tool are the oracles. The scala and swift goldens come from the C runtime through py-tree-sitter (`parity/py/tsdump.py`, the `py-oracle` stage), since gositter has neither at these versions.
+Trees must be C-exact, as in gositter's CONTRACT.md: the 1,461 C-made goldens in `testdata/regress` and the gositter (Go) dump tool are the oracles. The scala and swift goldens come from the C runtime through py-tree-sitter (`parity/py/tsdump.py`, the `py-oracle` stage), since gositter has neither at these versions.
 
 ## No C
 

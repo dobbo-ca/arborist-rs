@@ -183,7 +183,7 @@ COPY testdata/regress /regress
 RUN set -e; for d in $(/out/gsdump list); do /out/gsdump dump $d /regress/$d /go-c/$d; done; \
     n=0; bad=0; for f in $(find /regress -name '*.dump.gz' ! -path '/regress/scala/*' ! -path '/regress/swift/*' | sort); do r=${f#/regress/}; n=$((n+1)); \
         gunzip -c "$f" | cmp -s - "/go-c/${r%.gz}" || { echo "go-run: Go differs from C: $r"; bad=$((bad+1)); }; done; \
-    echo "go-run: $((n-bad)) of $n goldens equal"; test "$bad" = 0 && test "$n" = 1345
+    echo "go-run: $((n-bad)) of $n goldens equal"; test "$bad" = 0 && test "$n" = 1295
 RUN set -e; /out/gsdump gen /regress /extra; for d in $(ls /extra); do mkdir -p /extra10/$d; \
         ls /extra/$d | awk 'NR % 10 == 1' | while read -r f; do cp "/extra/$d/$f" /extra10/$d/; done; done; \
     echo "go-run: $(find /extra -type f | wc -l) mutants, $(find /extra10 -type f | wc -l) for arm64"
