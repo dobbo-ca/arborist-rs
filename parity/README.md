@@ -55,7 +55,7 @@ it runs green in the `test` job.
 | c-sharp | 73 | lua | 80 | tsx | 78 |
 | cpp | 85 | php | 66 | typescript | 65 |
 | go | 51 | python | 63 | verilog | 61 |
-| hcl | 71 | ruby | 70 | zig | 47 |
+| hcl | 61 | ruby | 70 | zig | 47 |
 | java | 53 | javascript | 85 | json | 50 |
 | swift | 88 | | | | |
 
