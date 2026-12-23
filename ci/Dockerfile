@@ -15,7 +15,7 @@ RUN find testdata/regress -name '*.dump.gz' -exec gunzip -k {} +
 # /src/target mounts are sharing=private: a build that finds the cache in use gets its own copy
 # (new or older) instead of waiting for it (gositter-rs-768). ci/fresh.sh makes the sources newer
 # than any artifact in such a copy, so it cannot give a stale green.
-# --- Grammar tables (docs/superpowers/plans/2026-11-13-grammars.md, Task 5) ---
+# --- Grammar tables ---
 
 # The parser.c of each grammar module in grammars.lock, from the Go module proxy (a pypi.org/<name>
 # module: from the PyPI sdist), in the Go module
@@ -159,7 +159,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
     --mount=type=cache,target=/src/target,sharing=private \
     sh ci/fresh.sh && cargo test --locked --workspace
 
-# --- Parity (docs/superpowers/plans/2026-11-13-runtime.md, Task 12) ---
+# --- Parity ---
 
 # The Go gsdump (parity/go/gsdump/main.go), built as cmd/gsdump inside a copy of the gositter v0.2.0
 # module so it can import internal/treedump. Pure Go (CGO_ENABLED=0); the module download is checked

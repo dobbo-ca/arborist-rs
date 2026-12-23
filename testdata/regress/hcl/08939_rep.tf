@@ -9,10 +9,10 @@ plugin "azurerm" {
   source  = "github.com/terraform-linters/tflint-ruleset-azurerm"
 }
 
-plugin "proscia" {
+plugin "example" {
   enabled = true
   
-  source  = "github.com/proscia-techops/tflint-ruleset-proscia"
+  source  = "github.com/example-techops/tflint-ruleset-example"
   version = "0.1.1"
 }
 
@@ -46,7 +46,7 @@ rule "terraform_standard_module_structure" {
   enabled = false  # Disabled because context.tf is generated and shouldn't be modified
 }
 
-# Custom Proscia rules
+# Custom Example rules
 rule "terraform_providers_in_module" {
   enabled = true
 }

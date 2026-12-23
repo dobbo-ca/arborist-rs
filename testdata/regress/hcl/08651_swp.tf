@@ -1,7 +1,7 @@
 locals {
   default_tags = {
     terraform = "true"      # string, not boolean
-    state     = "scalr-aws" # scalr-<workspace>
+    state     = "stack-aws" # stack-<workspace>
   }
 }
 
@@ -29,4 +29,4 @@ provider "aws" {
   default_tags { tags = local.default_tags }
 }
 
-# ap-northeast-1 excluded: only orphan 2014 cruft; delete decision pending.
+# ap-northeast-1 excluded: this example does not use that region at present

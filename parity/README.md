@@ -33,8 +33,6 @@ A dir that the Rust `gsdump list` does not have yet is printed as skipped. The `
 jobs run on main and on `workflow_dispatch`. A LOG difference with equal trees points at the runtime; a
 first difference in an `L` line inside an external scan points at the scanner.
 
-Plan: `docs/superpowers/plans/2026-11-13-runtime.md`.
-
 ## Count table
 
 | Source | Tests | Ported | N/A-Go | Passing |
@@ -131,7 +129,7 @@ it runs green in the `test` job.
 
 ## Grammar tests
 
-Plan: `docs/superpowers/plans/2026-11-13-grammars.md` (grammar stream). Scanner tests are unit tests in
+Scanner tests are unit tests in
 `grammars/<g>/scanner.rs`. A test that is not passing yet is either compiled and
 `#[ignore = "<bead>"]` (it compiles against the runtime's stubbed API; the grammar's `language()` is a
 test-only stand-in until Task 10 generates it), or compiled out with `#[cfg(any())]` because it names

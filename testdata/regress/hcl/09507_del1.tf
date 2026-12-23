@@ -1,6 +1,6 @@
 variable "storage_account_id" {
   type        = string
-  description = "Resource ID of the shared storage account where the image analysis container will e created"
+  description = "Resource ID of the shared storage account where the report builder container will e created"
 }
 
 variable "security_resource_group_name" {
@@ -27,5 +27,5 @@ variable "aks_oidc_issuer_url" {
 
 variable "k8s_namespace" {
   type        = string
-  description = "Kubernetes namespace (kebab-case) where the image analysis service account will be created"
+  description = "Kubernetes namespace (kebab-case) where the report builder service account will be created"
 }

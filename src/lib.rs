@@ -1,6 +1,5 @@
 //! Pure-Rust port of [gositter](https://github.com/dobbo-ca/gositter) v0.2.0, itself a
-//! pure-Go port of the tree-sitter v0.25.0 runtime. Plan:
-//! `docs/superpowers/plans/2026-11-13-runtime.md`.
+//! pure-Go port of the tree-sitter v0.25.0 runtime.
 
 mod api;
 mod export;

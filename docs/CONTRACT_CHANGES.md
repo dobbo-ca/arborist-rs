@@ -1,8 +1,7 @@
 # Contract changes
 
 Changes to the frozen interface in `src/api.rs` (and the public API it names), after it
-merged. One dated entry per change: what changed, why, and which stream asked. Tell both
-streams through the coordinator.
+merged. One dated entry per change: what changed and why.
 
 ## 2026-11-13: `ExternalScanner: Any`, and the `Parser::kept_scanner` hook
 
@@ -14,7 +13,7 @@ streams through the coordinator.
 - Why: gositter `reset_test.go` (`TestResetIsNew` for bash, cpp, hcl, python;
   `TestResetDropsBigBuffers` for bash, hcl) inspects the kept scanner. With the supertrait, a test
   upcasts it (`let a: &dyn Any = s;`) and calls `a.downcast_ref::<bash::Scanner>()`.
-- Asked by: the grammar stream (bead gositter-rs-vjz.12), through the coordinator.
+- Needed by: the grammars (bead gositter-rs-vjz.12).
 
 ## 2026-12-20: `Limits`, `Parser::parse_with`, and a work cap on `parse` (0.2.0)
 
@@ -32,4 +31,4 @@ streams through the coordinator.
   the last parse.
 - Why: fuzz inputs in zig and julia made `parse` run without end and grow its memory; a stall
   limit alone does not bound the total, because progress resets it.
-- Asked by: the project lead, after fuzz timeouts in the scheduled fuzz runs.
+- Decided in review, after fuzz timeouts in the scheduled fuzz runs.

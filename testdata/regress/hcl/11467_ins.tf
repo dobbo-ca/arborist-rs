@@ -3,7 +3,7 @@ variable "workspace_name" {
 }
 
 variable "environment_name" {
-  description = "Scalr environment name that can assume the tfc dynamic role"
+  description = "Stack environment name that can assume the tfc dynamic role"
   type        = string
 }
 

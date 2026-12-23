@@ -21,8 +21,8 @@ unsafe_code = "deny"
 lto = "fat"
 codegen-units = 1
 
-# gengrammar (parser.c -> tables) and arborist-grammars (21 grammars) are owned by the grammar
-# stream; see docs/superpowers/plans/2026-11-13-grammars.md.
+# gengrammar (parser.c -> tables) and arborist-grammars (21 grammars): see the grammar tests in
+# parity/README.md.
 [workspace]
 members = [".", "gengrammar", "grammars", "treedump"]
 resolver = "3"
