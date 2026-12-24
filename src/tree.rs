@@ -1,6 +1,8 @@
 //! tree.c.
 
-use crate::subtree::{Subtree, SubtreePool};
+#[cfg(test)]
+use crate::subtree::Subtree;
+use crate::subtree::SubtreePool;
 use crate::{Language, Node};
 
 /// TSTree. It lives in the parser and owns the subtree pool; its nodes borrow it until
@@ -26,6 +28,7 @@ impl Tree {
     /// ts_tree_new as `parser.go:1837-1842` does it: the root gets a slot in the children
     /// slab (`pool.room(1)` + `bump_children`) so that a Node can address it like any other
     /// subtree.
+    #[cfg(test)]
     pub(crate) fn from_pool(
         mut pool: SubtreePool,
         language: &'static Language,

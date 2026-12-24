@@ -475,17 +475,6 @@ impl Language {
         Some(production_id as usize * self.tables.max_alias_sequence_length as usize)
     }
 
-    /// ts_language_alias_at
-    pub(crate) fn alias_at(&self, production_id: u32, child_index: u32) -> Symbol {
-        match self.alias_sequence(production_id) {
-            Some(start) => self
-                .tables
-                .alias_sequences
-                .get(start + child_index as usize),
-            None => 0,
-        }
-    }
-
     /// ts_language_field_map: (start, length) in `field_map_entries`.
     pub(crate) fn field_map(&self, production_id: u32) -> (usize, usize) {
         if self.tables.field_count == 0 {
@@ -702,7 +691,6 @@ mod tests {
         assert_eq!(lang.public_symbol(SYMBOL_ERROR), SYMBOL_ERROR);
         assert_eq!(lang.public_symbol(TS_RULE), TS_RULE);
         assert_eq!(lang.alias_sequence(0), None);
-        assert_eq!(lang.alias_at(0, 3), 0);
         assert_eq!(lang.enabled_external_tokens(0), (0, 0));
     }
 }

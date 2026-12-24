@@ -1,7 +1,9 @@
 //! Port of `grammars/bash/scanner.go` (tree-sitter-bash v0.25.1 `src/scanner.c`): the scanner
 //! state (`new`, `serialize`, `deserialize`, `reset`) and `scan` with the helpers it uses.
 
-use crate::{SERIALIZATION_BUFFER_SIZE, cchar};
+use crate::cchar;
+use crate::cctype::{iswalnum, iswalpha, iswdigit, iswspace};
+use arborist::SERIALIZATION_BUFFER_SIZE;
 
 /// Heredoc. The two strings are C `Array(char)`: lookahead is cut to its low byte on push and
 /// read back as a char (`cchar::value`).
@@ -44,63 +46,6 @@ impl Scanner {
             allows_indent,
             ..Heredoc::default()
         });
-    }
-
-    pub fn serialize(&self, buf: &mut [u8; SERIALIZATION_BUFFER_SIZE]) -> usize {
-        buf[0] = self.last_glob_paren_depth;
-        buf[1] = u8::from(self.ext_was_in_double_quote);
-        buf[2] = u8::from(self.ext_saw_outside_quote);
-        buf[3] = self.heredocs.len() as u8; // (char) of the count, wraps at 256
-        let mut size = 4;
-
-        for h in &self.heredocs {
-            if size + 3 + 4 + h.delimiter.len() >= SERIALIZATION_BUFFER_SIZE {
-                return 0;
-            }
-
-            buf[size] = u8::from(h.is_raw);
-            buf[size + 1] = u8::from(h.started);
-            buf[size + 2] = u8::from(h.allows_indent);
-            size += 3;
-
-            buf[size..size + 4].copy_from_slice(&(h.delimiter.len() as u32).to_le_bytes());
-            size += 4;
-            buf[size..size + h.delimiter.len()].copy_from_slice(&h.delimiter);
-            size += h.delimiter.len();
-        }
-        size
-    }
-
-    pub fn deserialize(&mut self, buf: &[u8]) {
-        if buf.is_empty() {
-            // reset: C clears each heredoc and keeps the count.
-            for h in &mut self.heredocs {
-                h.reset();
-            }
-            return;
-        }
-        self.last_glob_paren_depth = buf[0];
-        self.ext_was_in_double_quote = buf[1] != 0;
-        self.ext_saw_outside_quote = buf[2] != 0;
-        let heredoc_count = usize::from(buf[3]);
-        let mut size = 4;
-        // C never shrinks heredocs here: slots past heredoc_count stay as they are.
-        while self.heredocs.len() < heredoc_count {
-            self.push_heredoc(false);
-        }
-        for h in self.heredocs.iter_mut().take(heredoc_count) {
-            h.is_raw = buf[size] != 0;
-            h.started = buf[size + 1] != 0;
-            h.allows_indent = buf[size + 2] != 0;
-            size += 3;
-
-            let n = u32::from_le_bytes([buf[size], buf[size + 1], buf[size + 2], buf[size + 3]])
-                as usize;
-            size += 4;
-            h.delimiter.clear();
-            h.delimiter.extend_from_slice(&buf[size..size + n]);
-            size += n;
-        }
     }
 
     /// The state `new` returns, with the heredoc slots kept.
@@ -177,26 +122,6 @@ const SQUOTE: i32 = '\'' as i32;
 
 // The isw* calls of C run in the "C" locale (nothing calls setlocale), where
 // macOS libc classifies ASCII only. -1 (invalid UTF-8) and 0 are in no class.
-
-/// iswspace
-fn iswspace(ch: i32) -> bool {
-    ch == c(' ') || (c('\t')..=c('\r')).contains(&ch)
-}
-
-/// iswalpha
-fn iswalpha(ch: i32) -> bool {
-    (c('a')..=c('z')).contains(&ch) || (c('A')..=c('Z')).contains(&ch)
-}
-
-/// iswdigit, isdigit
-fn iswdigit(ch: i32) -> bool {
-    (c('0')..=c('9')).contains(&ch)
-}
-
-/// iswalnum
-fn iswalnum(ch: i32) -> bool {
-    iswalpha(ch) || iswdigit(ch)
-}
 
 /// advance_word
 fn advance_word(l: &mut arborist::Lexer<'_>, unquoted_word: &mut Vec<u8>) -> bool {
@@ -1344,12 +1269,61 @@ impl arborist::ExternalScanner for Scanner {
         false
     }
 
-    fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        Scanner::serialize(self, buf)
+    fn serialize(&self, buf: &mut [u8; SERIALIZATION_BUFFER_SIZE]) -> usize {
+        buf[0] = self.last_glob_paren_depth;
+        buf[1] = u8::from(self.ext_was_in_double_quote);
+        buf[2] = u8::from(self.ext_saw_outside_quote);
+        buf[3] = self.heredocs.len() as u8; // (char) of the count, wraps at 256
+        let mut size = 4;
+
+        for h in &self.heredocs {
+            if size + 3 + 4 + h.delimiter.len() >= SERIALIZATION_BUFFER_SIZE {
+                return 0;
+            }
+
+            buf[size] = u8::from(h.is_raw);
+            buf[size + 1] = u8::from(h.started);
+            buf[size + 2] = u8::from(h.allows_indent);
+            size += 3;
+
+            buf[size..size + 4].copy_from_slice(&(h.delimiter.len() as u32).to_le_bytes());
+            size += 4;
+            buf[size..size + h.delimiter.len()].copy_from_slice(&h.delimiter);
+            size += h.delimiter.len();
+        }
+        size
     }
 
     fn deserialize(&mut self, buf: &[u8]) {
-        Scanner::deserialize(self, buf)
+        if buf.is_empty() {
+            // reset: C clears each heredoc and keeps the count.
+            for h in &mut self.heredocs {
+                h.reset();
+            }
+            return;
+        }
+        self.last_glob_paren_depth = buf[0];
+        self.ext_was_in_double_quote = buf[1] != 0;
+        self.ext_saw_outside_quote = buf[2] != 0;
+        let heredoc_count = usize::from(buf[3]);
+        let mut size = 4;
+        // C never shrinks heredocs here: slots past heredoc_count stay as they are.
+        while self.heredocs.len() < heredoc_count {
+            self.push_heredoc(false);
+        }
+        for h in self.heredocs.iter_mut().take(heredoc_count) {
+            h.is_raw = buf[size] != 0;
+            h.started = buf[size + 1] != 0;
+            h.allows_indent = buf[size + 2] != 0;
+            size += 3;
+
+            let n = u32::from_le_bytes([buf[size], buf[size + 1], buf[size + 2], buf[size + 3]])
+                as usize;
+            size += 4;
+            h.delimiter.clear();
+            h.delimiter.extend_from_slice(&buf[size..size + n]);
+            size += n;
+        }
     }
 
     fn reset(&mut self) -> bool {
@@ -1365,6 +1339,7 @@ pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arborist::ExternalScanner;
 
     fn serialize(s: &Scanner) -> Vec<u8> {
         let mut buf = [0u8; SERIALIZATION_BUFFER_SIZE];

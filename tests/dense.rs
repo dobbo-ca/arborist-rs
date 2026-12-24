@@ -25,19 +25,10 @@ fn dense_lookup_of(errs: &mut Vec<String>, dir: &str) {
 }
 
 #[test]
-fn dense_lookup_json() {
-    let mut errs = Vec::new();
-    dense_lookup_of(&mut errs, "json");
-    assert!(errs.is_empty(), "{}", errs.join("\n"));
-}
-
-#[test]
 fn dense_lookup() {
     let mut errs = Vec::new();
     for dir in common::DIRS {
-        if dir != "json" {
-            dense_lookup_of(&mut errs, dir);
-        }
+        dense_lookup_of(&mut errs, dir);
     }
     assert!(errs.is_empty(), "{}", errs.join("\n"));
 }

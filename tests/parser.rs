@@ -271,20 +271,8 @@ fn error_recovery_case(name: &str, dir: &str, src: &[u8], limit: usize) {
     );
 }
 
-#[test]
-fn error_recovery_memory_json() {
-    common::run_on_big_stack(|| {
-        error_recovery_case(
-            "json_open",
-            "json",
-            r#"{"a": "b"#.repeat(2500).as_bytes(),
-            128,
-        )
-    });
-}
-
 /// The inputs of `error_recovery_memory`: (name, grammar, source, slab limit per byte).
-fn error_recovery_cases() -> [(&'static str, &'static str, String, usize); 21] {
+fn error_recovery_cases() -> [(&'static str, &'static str, String, usize); 22] {
     [
         ("kotlin_lt", "kotlin", "<".repeat(5000), 128),
         ("kotlin_rbracket", "kotlin", "]".repeat(5000), 128),
@@ -325,6 +313,7 @@ fn error_recovery_cases() -> [(&'static str, &'static str, String, usize); 21] {
             4,
         ),
         ("rust_match_arm", "rust", "x => {\n".repeat(3000), 128),
+        ("json_open", "json", r#"{"a": "b"#.repeat(2500), 128),
     ]
 }
 
@@ -551,13 +540,9 @@ fn parse_budget_count_stable() {
             grammar("rust"),
             "x => {\n".repeat(3000).as_bytes(),
         );
+        let src = r#"[1, 2, {"a": [3, 4}"#.repeat(200);
+        budget_count_stable("json", grammar("json"), src.as_bytes());
     });
-}
-
-#[test]
-fn parse_budget_count_stable_json() {
-    let src = r#"[1, 2, {"a": [3, 4}"#.repeat(200);
-    budget_count_stable("json", grammar("json"), src.as_bytes());
 }
 
 /// No limit at all.
@@ -758,7 +743,6 @@ fn work_census() {
 
         let go = "func f() { g(1, 2, 3) }\n";
         let mut suite: Vec<(&str, &str, String)> = vec![
-            ("json_open", "json", r#"{"a": "b"#.repeat(2500)),
             ("go_5000", "go", go.repeat(5000)),
             ("go_20000", "go", go.repeat(20000)),
             (

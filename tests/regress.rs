@@ -170,12 +170,6 @@ fn regress(dir: &'static str) {
     });
 }
 
-#[test]
-fn regress_json() {
-    regress("json");
-}
-
-// The grammars wired in arborist-grammars run; the rest wait for their wiring (gositter-rs-2f0.15).
 macro_rules! regress_wired {
     ($($name:ident => $dir:literal,)*) => {$(
         #[test]
@@ -195,6 +189,7 @@ regress_wired! {
     regress_java => "java",
     regress_javascript => "javascript",
     regress_julia => "julia",
+    regress_json => "json",
     regress_kotlin => "kotlin",
     regress_lua => "lua",
     regress_php => "php",
@@ -433,13 +428,8 @@ fn children_wide_of(dirs: &'static [&'static str]) {
 }
 
 #[test]
-fn children_wide_json() {
-    children_wide_of(&["json"]);
-}
-
-#[test]
 fn children_wide() {
-    children_wide_of(&["rust", "tsx", "typescript"]);
+    children_wide_of(&["json", "rust", "tsx", "typescript"]);
 }
 
 /// The recursive `children` walk `preorder` must match: `n`, then (unless `skip(n)`) its

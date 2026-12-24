@@ -1,6 +1,7 @@
 //! Port of gositter `grammars/lua/scanner.go` (tree-sitter-lua v0.5.0 `src/scanner.c`): the scanner
 //! state, `serialize`, `deserialize` and `scan`.
 
+use crate::cctype::iswspace;
 use arborist::{Lexer, Symbol};
 
 /// enum TokenType (the `Block` prefix on every name follows C's TokenType)
@@ -13,12 +14,6 @@ enum Tok {
     BlockStringStart,
     BlockStringContent,
     BlockStringEnd,
-}
-
-/// iswspace in the "C" locale, which is what a process that never calls setlocale gets: the six
-/// ASCII spaces, nothing above 0x7F, not -1.
-fn iswspace(c: i32) -> bool {
-    c == b' ' as i32 || (b'\t' as i32..=b'\r' as i32).contains(&c)
 }
 
 /// consume_char
@@ -52,24 +47,6 @@ pub struct Scanner {
 impl Scanner {
     pub fn new() -> Self {
         Self::default()
-    }
-
-    pub fn serialize(&self, buf: &mut [u8; crate::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        buf[0] = self.ending_char as u8;
-        buf[1] = self.level_count;
-        2
-    }
-
-    /// Length 0 leaves the state as it is, as C does.
-    pub fn deserialize(&mut self, buf: &[u8]) {
-        if buf.is_empty() {
-            return;
-        }
-        self.ending_char = buf[0] as i8;
-        if buf.len() == 1 {
-            return;
-        }
-        self.level_count = buf[1];
     }
 
     /// reset_state
@@ -154,7 +131,9 @@ impl Scanner {
         }
         false
     }
+}
 
+impl arborist::ExternalScanner for Scanner {
     /// tree_sitter_lua_external_scanner_scan
     fn scan(&mut self, l: &mut Lexer<'_>, valid_symbols: &[bool]) -> bool {
         let valid = |t: Tok| valid_symbols[t as usize];
@@ -195,19 +174,23 @@ impl Scanner {
 
         false
     }
-}
-
-impl arborist::ExternalScanner for Scanner {
-    fn scan(&mut self, lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> bool {
-        Scanner::scan(self, lexer, valid_symbols)
-    }
 
     fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        Scanner::serialize(self, buf)
+        buf[0] = self.ending_char as u8;
+        buf[1] = self.level_count;
+        2
     }
 
+    /// Length 0 leaves the state as it is, as C does.
     fn deserialize(&mut self, buf: &[u8]) {
-        Scanner::deserialize(self, buf)
+        if buf.is_empty() {
+            return;
+        }
+        self.ending_char = buf[0] as i8;
+        if buf.len() == 1 {
+            return;
+        }
+        self.level_count = buf[1];
     }
 }
 
@@ -218,11 +201,12 @@ pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arborist::ExternalScanner;
 
     // TestSerializeRoundTrip
     #[test]
     fn serialize_round_trip() {
-        let mut buf = [0u8; crate::SERIALIZATION_BUFFER_SIZE];
+        let mut buf = [0u8; arborist::SERIALIZATION_BUFFER_SIZE];
         let mut s = Scanner::new();
         let n = s.serialize(&mut buf);
         assert_eq!(&buf[..n], [0, 0], "fresh scanner");

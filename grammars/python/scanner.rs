@@ -1,7 +1,7 @@
 //! Port of gositter `grammars/python/scanner.go` (tree-sitter-python v0.25.0 `src/scanner.c`): the
 //! scanner state, `serialize`, `deserialize`, `reset` and `scan`.
 
-use arborist::{Lexer, Symbol};
+use arborist::{ExternalScanner, Lexer, Symbol};
 
 /// enum TokenType. The scanner's own order; it is not the order of the grammar's externals for the
 /// three closers, and C only ORs those together.
@@ -74,56 +74,9 @@ impl Scanner {
         self.inside_interpolated_string = false;
         self.deserialize(&[]);
     }
+}
 
-    pub fn serialize(&self, buf: &mut [u8; crate::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        buf[0] = u8::from(self.inside_interpolated_string);
-        let delimiter_count = self.delimiters.len().min(255);
-        buf[1] = delimiter_count as u8;
-        let mut size = 2;
-
-        buf[size..size + delimiter_count].copy_from_slice(&self.delimiters[..delimiter_count]);
-        size += delimiter_count;
-
-        // C tests only size < 1024 and then writes two bytes. With an odd delimiter count and 511+
-        // indents (511 nested blocks, then a string start) it writes one byte past the buffer and
-        // returns 1025; the runtime's ts_assert(length <= 1024) then aborts the process. There is
-        // no C tree to match, so stop one pair earlier.
-        for indent in self.indents.iter().skip(1) {
-            if size + 1 >= buf.len() {
-                break;
-            }
-            buf[size..size + 2].copy_from_slice(&indent.to_le_bytes());
-            size += 2;
-        }
-
-        size
-    }
-
-    pub fn deserialize(&mut self, buf: &[u8]) {
-        self.delimiters.clear();
-        self.indents.clear();
-        self.indents.push(0);
-        // inside_interpolated_string is not reset for an empty buffer; C leaves it.
-
-        if !buf.is_empty() {
-            self.inside_interpolated_string = buf[0] != 0;
-
-            let delimiter_count = usize::from(buf[1]);
-            let mut size = 2;
-            self.delimiters
-                .extend_from_slice(&buf[size..size + delimiter_count]);
-            size += delimiter_count;
-
-            self.indents.extend(
-                buf[size..]
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .map(|c| u16::from_le_bytes(*c)),
-            );
-        }
-    }
-
+impl arborist::ExternalScanner for Scanner {
     /// tree_sitter_python_external_scanner_scan
     fn scan(&mut self, l: &mut Lexer<'_>, valid_symbols: &[bool]) -> bool {
         let valid = |t: Tok| valid_symbols[t as usize];
@@ -407,19 +360,54 @@ impl Scanner {
 
         false
     }
-}
-
-impl arborist::ExternalScanner for Scanner {
-    fn scan(&mut self, lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> bool {
-        Scanner::scan(self, lexer, valid_symbols)
-    }
 
     fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        Scanner::serialize(self, buf)
+        buf[0] = u8::from(self.inside_interpolated_string);
+        let delimiter_count = self.delimiters.len().min(255);
+        buf[1] = delimiter_count as u8;
+        let mut size = 2;
+
+        buf[size..size + delimiter_count].copy_from_slice(&self.delimiters[..delimiter_count]);
+        size += delimiter_count;
+
+        // C tests only size < 1024 and then writes two bytes. With an odd delimiter count and 511+
+        // indents (511 nested blocks, then a string start) it writes one byte past the buffer and
+        // returns 1025; the runtime's ts_assert(length <= 1024) then aborts the process. There is
+        // no C tree to match, so stop one pair earlier.
+        for indent in self.indents.iter().skip(1) {
+            if size + 1 >= buf.len() {
+                break;
+            }
+            buf[size..size + 2].copy_from_slice(&indent.to_le_bytes());
+            size += 2;
+        }
+
+        size
     }
 
     fn deserialize(&mut self, buf: &[u8]) {
-        Scanner::deserialize(self, buf)
+        self.delimiters.clear();
+        self.indents.clear();
+        self.indents.push(0);
+        // inside_interpolated_string is not reset for an empty buffer; C leaves it.
+
+        if !buf.is_empty() {
+            self.inside_interpolated_string = buf[0] != 0;
+
+            let delimiter_count = usize::from(buf[1]);
+            let mut size = 2;
+            self.delimiters
+                .extend_from_slice(&buf[size..size + delimiter_count]);
+            size += delimiter_count;
+
+            self.indents.extend(
+                buf[size..]
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|c| u16::from_le_bytes(*c)),
+            );
+        }
     }
 
     fn reset(&mut self) -> bool {
@@ -437,7 +425,7 @@ mod tests {
     use super::*;
 
     pub(super) fn serialize(s: &Scanner) -> Vec<u8> {
-        let mut buf = [0u8; crate::SERIALIZATION_BUFFER_SIZE];
+        let mut buf = [0u8; arborist::SERIALIZATION_BUFFER_SIZE];
         let n = s.serialize(&mut buf);
         buf[..n].to_vec()
     }

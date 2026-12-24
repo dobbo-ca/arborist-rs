@@ -1,4 +1,4 @@
-//! gengrammar --lock <file> --src <dir> --out <dir> [--update] [-j N] [name ...]
+//! gengrammar --lock <file> --src <dir> --out <dir> [name ...]
 //! gengrammar --lock <file> --src <dir> --oracle <dir> [name ...]
 //!
 //! The first form also writes `<g>/lex.rs` and the `language()` of `<g>/mod.rs` for every grammar.
@@ -20,13 +20,13 @@ use gengrammar::oracle::check_grammar;
 use gengrammar::parse::parse_grammar;
 use gengrammar::rust::{header, mod_rs};
 
+const THREADS: usize = 4;
+
 struct Args {
     lock: String,
     src: PathBuf,
     out: PathBuf,
     oracle: Option<PathBuf>,
-    update: bool,
-    jobs: usize,
     names: Vec<String>,
 }
 
@@ -41,7 +41,7 @@ fn args() -> Args {
         None,
         PathBuf::from("grammars"),
     );
-    let (mut update, mut jobs, mut names, mut oracle) = (false, 4, Vec::new(), None);
+    let (mut names, mut oracle) = (Vec::new(), None);
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
         let mut val = |name: &str| {
@@ -53,12 +53,6 @@ fn args() -> Args {
             "--src" => src = Some(PathBuf::from(val("--src"))),
             "--out" => out = PathBuf::from(val("--out")),
             "--oracle" => oracle = Some(PathBuf::from(val("--oracle"))),
-            "--update" => update = true,
-            "-j" => {
-                jobs = val("-j")
-                    .parse()
-                    .unwrap_or_else(|_| die("-j wants a number"))
-            }
             _ if a.starts_with('-') => die(&format!("unknown flag {a}")),
             _ => names.push(a),
         }
@@ -69,17 +63,15 @@ fn args() -> Args {
         src,
         out,
         oracle,
-        update,
-        jobs: jobs.max(1),
         names,
     }
 }
 
 /// Generates one grammar and returns the sha256 of its parser.c.
-fn generate(l: &LockEntry, src: &Path, out: &Path, update: bool) -> Result<String, String> {
+fn generate(l: &LockEntry, src: &Path, out: &Path) -> Result<String, String> {
     let path = l.parser_c(src);
     let text = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let sum = check_sum(&text, &l.sum, update)?;
+    let sum = check_sum(&text, &l.sum)?;
     let src = std::str::from_utf8(&text).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut g = parse_grammar(src).map_err(|e| e.0)?;
     let info = check_language(&mut g).map_err(|e| e.0)?;
@@ -110,17 +102,17 @@ fn main() {
         std::fs::read_to_string(&a.lock).unwrap_or_else(|e| die(&format!("{}: {e}", a.lock)));
     let lock = parse_lock(&a.lock, &text).unwrap_or_else(|e| die(&e));
     for n in &a.names {
-        if !lock.iter().any(|(_, l)| &l.pkg == n) {
+        if !lock.iter().any(|l| &l.pkg == n) {
             die(&format!("{n} is not in {}", a.lock));
         }
     }
-    let todo: Vec<&(usize, LockEntry)> = lock
+    let todo: Vec<&LockEntry> = lock
         .iter()
-        .filter(|(_, l)| a.names.is_empty() || a.names.contains(&l.pkg))
+        .filter(|l| a.names.is_empty() || a.names.contains(&l.pkg))
         .collect();
     if let Some(o) = &a.oracle {
         let mut failed = false;
-        for (_, l) in &todo {
+        for l in &todo {
             match check_grammar(l, &a.src, o) {
                 Ok(()) => println!("ok {}", l.pkg),
                 Err(e) => {
@@ -131,34 +123,26 @@ fn main() {
         }
         exit(i32::from(failed));
     }
-    let mut lines: Vec<String> = text.split('\n').map(String::from).collect();
     let next = AtomicUsize::new(0);
     let done = Mutex::new(Vec::new());
     std::thread::scope(|s| {
-        for _ in 0..a.jobs.min(todo.len()) {
+        for _ in 0..THREADS.min(todo.len()) {
             s.spawn(|| {
-                while let Some((i, l)) = todo.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    let r = generate(l, &a.src, &a.out, a.update);
-                    done.lock().unwrap().push((*i, l, r));
+                while let Some(l) = todo.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    let r = generate(l, &a.src, &a.out);
+                    done.lock().unwrap().push((l, r));
                 }
             });
         }
     });
     let mut failed = false;
-    for (i, l, r) in done.into_inner().unwrap() {
-        match r {
-            Ok(sum) => lines[i] = l.line(&sum),
-            Err(e) => {
-                eprintln!("gengrammar: {}: {e}", l.pkg);
-                failed = true;
-            }
+    for (l, r) in done.into_inner().unwrap() {
+        if let Err(e) = r {
+            eprintln!("gengrammar: {}: {e}", l.pkg);
+            failed = true;
         }
     }
     if failed {
         exit(1);
-    }
-    if a.update {
-        std::fs::write(&a.lock, lines.join("\n"))
-            .unwrap_or_else(|e| die(&format!("{}: {e}", a.lock)));
     }
 }

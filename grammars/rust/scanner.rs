@@ -1,6 +1,7 @@
 //! Port of gositter `grammars/rust/scanner.go` (tree-sitter-rust v0.24.2 `src/scanner.c`): the
 //! scanner state, `serialize`, `deserialize` and `scan`.
 
+use crate::cctype::{iswalpha, iswdigit, iswspace};
 use arborist::{Lexer, Symbol};
 
 /// enum TokenType
@@ -17,21 +18,6 @@ enum Tok {
     BlockCommentContent,
     LineDocContent,
     ErrorSentinel,
-}
-
-// The isw* functions run in the C locale (nothing calls setlocale), where they are true for
-// ASCII only; -1 (invalid UTF-8) is WEOF and false.
-
-fn iswdigit(c: i32) -> bool {
-    (b'0' as i32..=b'9' as i32).contains(&c)
-}
-
-fn iswalpha(c: i32) -> bool {
-    (b'a' as i32..=b'z' as i32).contains(&c) || (b'A' as i32..=b'Z' as i32).contains(&c)
-}
-
-fn iswspace(c: i32) -> bool {
-    c == b' ' as i32 || (b'\t' as i32..=b'\r' as i32).contains(&c)
 }
 
 /// is_num_char
@@ -262,19 +248,6 @@ impl Scanner {
         Self::default()
     }
 
-    pub fn serialize(&self, buf: &mut [u8; crate::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        buf[0] = self.opening_hash_count;
-        1
-    }
-
-    /// C resets, then reads only when the length is exactly 1.
-    pub fn deserialize(&mut self, buf: &[u8]) {
-        self.opening_hash_count = 0;
-        if let [b] = buf {
-            self.opening_hash_count = *b;
-        }
-    }
-
     /// scan_raw_string_start
     fn scan_raw_string_start(&mut self, l: &mut Lexer<'_>) -> bool {
         if l.lookahead == b'b' as i32 || l.lookahead == b'c' as i32 {
@@ -335,7 +308,9 @@ impl Scanner {
         l.result_symbol = Tok::RawStringLiteralEnd as Symbol;
         true
     }
+}
 
+impl arborist::ExternalScanner for Scanner {
     /// tree_sitter_rust_external_scanner_scan
     fn scan(&mut self, l: &mut Lexer<'_>, valid_symbols: &[bool]) -> bool {
         // Error recovery marks every token valid; the scanner gives up then.
@@ -395,19 +370,18 @@ impl Scanner {
 
         false
     }
-}
-
-impl arborist::ExternalScanner for Scanner {
-    fn scan(&mut self, lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> bool {
-        Scanner::scan(self, lexer, valid_symbols)
-    }
 
     fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        Scanner::serialize(self, buf)
+        buf[0] = self.opening_hash_count;
+        1
     }
 
+    /// C resets, then reads only when the length is exactly 1.
     fn deserialize(&mut self, buf: &[u8]) {
-        Scanner::deserialize(self, buf)
+        self.opening_hash_count = 0;
+        if let [b] = buf {
+            self.opening_hash_count = *b;
+        }
     }
 }
 
@@ -418,11 +392,12 @@ pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arborist::ExternalScanner;
 
     // TestSerializeRoundTrip
     #[test]
     fn serialize_round_trip() {
-        let mut buf = [0u8; crate::SERIALIZATION_BUFFER_SIZE];
+        let mut buf = [0u8; arborist::SERIALIZATION_BUFFER_SIZE];
         let n = Scanner::new().serialize(&mut buf);
         assert_eq!(&buf[..n], [0], "fresh scanner");
         for i in 0..=255u8 {

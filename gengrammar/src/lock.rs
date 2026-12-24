@@ -1,6 +1,6 @@
 //! `grammars.lock`: one grammar per line, `<package> <module> <version> <dir of parser.c>
 //! <sha256 of parser.c>` (gositter `cmd/gengrammar/main.go:7-11`). `#` lines and blank lines are
-//! skipped; the sum may be missing (it is filled by `--update`).
+//! skipped; the sum may be missing.
 
 use std::path::{Path, PathBuf};
 
@@ -23,23 +23,11 @@ impl LockEntry {
             .join(&self.dir)
             .join("parser.c")
     }
-
-    /// The lock line for this entry, with `sum` in the last column.
-    pub fn line(&self, sum: &str) -> String {
-        [
-            self.pkg.as_str(),
-            &self.module,
-            &self.version,
-            &self.dir,
-            sum,
-        ]
-        .join(" ")
-    }
 }
 
-/// Parses the lock. Each entry comes with its 0-based line index. Errors are
+/// Parses the lock. Errors are
 /// `<path>:<line>: want 4 or 5 fields`.
-pub fn parse_lock(path: &str, text: &str) -> Result<Vec<(usize, LockEntry)>, String> {
+pub fn parse_lock(path: &str, text: &str) -> Result<Vec<LockEntry>, String> {
     let mut out = Vec::new();
     for (i, line) in text.split('\n').enumerate() {
         let f: Vec<&str> = line.split_whitespace().collect();
@@ -49,28 +37,23 @@ pub fn parse_lock(path: &str, text: &str) -> Result<Vec<(usize, LockEntry)>, Str
         if f.len() < 4 || f.len() > 5 {
             return Err(format!("{path}:{}: want 4 or 5 fields", i + 1));
         }
-        out.push((
-            i,
-            LockEntry {
-                pkg: f[0].into(),
-                module: f[1].into(),
-                version: f[2].into(),
-                dir: f[3].into(),
-                sum: f.get(4).copied().unwrap_or("").into(),
-            },
-        ));
+        out.push(LockEntry {
+            pkg: f[0].into(),
+            module: f[1].into(),
+            version: f[2].into(),
+            dir: f[3].into(),
+            sum: f.get(4).copied().unwrap_or("").into(),
+        });
     }
     Ok(out)
 }
 
 /// Checks `src` (a parser.c) against the lock sum and returns its hex sha256. A mismatch is an
-/// error unless `update` is set.
-pub fn check_sum(src: &[u8], want: &str, update: bool) -> Result<String, String> {
+/// error.
+pub fn check_sum(src: &[u8], want: &str) -> Result<String, String> {
     let sum = hex(&sha256(src));
-    if sum != want && !update {
-        return Err(format!(
-            "parser.c sha256 is {sum}, the lock says {want:?} (use -update)"
-        ));
+    if sum != want {
+        return Err(format!("parser.c sha256 is {sum}, the lock says {want:?}"));
     }
     Ok(sum)
 }

@@ -44,7 +44,6 @@ pub(crate) const INL_IS_INLINE: u64 = 1 << 0;
 pub(crate) const INL_VISIBLE: u64 = 1 << 1;
 pub(crate) const INL_NAMED: u64 = 1 << 2;
 pub(crate) const INL_EXTRA: u64 = 1 << 3;
-pub(crate) const INL_HAS_CHANGES: u64 = 1 << 4;
 pub(crate) const INL_IS_MISSING: u64 = 1 << 5;
 pub(crate) const INL_IS_KEYWORD: u64 = 1 << 6;
 
@@ -69,7 +68,6 @@ pub(crate) const F_NAMED: u16 = 1 << 1;
 pub(crate) const F_EXTRA: u16 = 1 << 2;
 pub(crate) const F_FRAGILE_LEFT: u16 = 1 << 3;
 pub(crate) const F_FRAGILE_RIGHT: u16 = 1 << 4;
-pub(crate) const F_HAS_CHANGES: u16 = 1 << 5;
 pub(crate) const F_HAS_EXTERNAL_TOKENS: u16 = 1 << 6;
 pub(crate) const F_HAS_EXTERNAL_SCANNER_STATE_CHANGE: u16 = 1 << 7;
 pub(crate) const F_DEPENDS_ON_COLUMN: u16 = 1 << 8;

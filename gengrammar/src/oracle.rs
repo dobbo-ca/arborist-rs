@@ -201,7 +201,7 @@ pub fn check_grammar(l: &LockEntry, src: &Path, oracle: &Path) -> Result<(), Str
     let pre = |e: String| format!("{}: {e}", l.pkg);
     let path = l.parser_c(src);
     let text = std::fs::read(&path).map_err(|e| pre(format!("{}: {e}", path.display())))?;
-    check_sum(&text, &l.sum, false).map_err(pre)?;
+    check_sum(&text, &l.sum).map_err(pre)?;
     let text = std::str::from_utf8(&text).map_err(|e| pre(format!("{}: {e}", path.display())))?;
     let ours = oracle_from_source(text).map_err(pre)?;
     let dir = oracle.join(&l.pkg);

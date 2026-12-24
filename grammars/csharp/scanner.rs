@@ -1,7 +1,8 @@
 //! Port of gositter `grammars/csharp/scanner.go` (tree-sitter-c-sharp v0.23.5 `src/scanner.c`):
 //! state, serialize, deserialize and scan.
 
-use crate::SERIALIZATION_BUFFER_SIZE;
+use crate::cctype::iswspace;
+use arborist::SERIALIZATION_BUFFER_SIZE;
 
 // enum TokenType.
 mod tok {
@@ -40,68 +41,10 @@ pub struct Scanner {
     interpolation_stack: Vec<Interpolation>,
 }
 
-/// `iswspace` in the "C" locale: the six ASCII spaces, nothing above 127, not -1.
-fn iswspace(c: i32) -> bool {
-    // ' ', then \t \n \v \f \r.
-    c == 32 || (9..=13).contains(&c)
-}
-
 impl Scanner {
     /// `newScanner`
     pub fn new() -> Self {
         Self::default()
-    }
-
-    /// `Serialize`
-    pub fn serialize(&self, buf: &mut [u8; SERIALIZATION_BUFFER_SIZE]) -> usize {
-        if self.interpolation_stack.len() * 4 + 2 > SERIALIZATION_BUFFER_SIZE {
-            return 0;
-        }
-
-        let mut size = 0;
-
-        buf[size] = self.quote_count;
-        size += 1;
-        // At most 255 entries pass the test above, so the byte does not wrap.
-        buf[size] = self.interpolation_stack.len() as u8;
-        size += 1;
-
-        for i in &self.interpolation_stack {
-            buf[size..size + 4].copy_from_slice(&[
-                i.dollar_count,
-                i.open_brace_count,
-                i.quote_count,
-                i.string_type,
-            ]);
-            size += 4;
-        }
-
-        size
-    }
-
-    /// `Deserialize`
-    pub fn deserialize(&mut self, buf: &[u8]) {
-        self.quote_count = 0;
-        self.interpolation_stack.clear();
-        let mut size = 0;
-
-        if !buf.is_empty() {
-            self.quote_count = buf[size];
-            size += 1;
-            let n = buf[size] as usize;
-            size += 1;
-
-            for _ in 0..n {
-                self.interpolation_stack.push(Interpolation {
-                    dollar_count: buf[size],
-                    open_brace_count: buf[size + 1],
-                    quote_count: buf[size + 2],
-                    string_type: buf[size + 3],
-                });
-                size += 4;
-            }
-        }
-        // C: assert(size == length). Holds for every buffer serialize wrote.
     }
 }
 
@@ -448,12 +391,56 @@ impl arborist::ExternalScanner for Scanner {
         false
     }
 
-    fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        Scanner::serialize(self, buf)
+    /// `Serialize`
+    fn serialize(&self, buf: &mut [u8; SERIALIZATION_BUFFER_SIZE]) -> usize {
+        if self.interpolation_stack.len() * 4 + 2 > SERIALIZATION_BUFFER_SIZE {
+            return 0;
+        }
+
+        let mut size = 0;
+
+        buf[size] = self.quote_count;
+        size += 1;
+        // At most 255 entries pass the test above, so the byte does not wrap.
+        buf[size] = self.interpolation_stack.len() as u8;
+        size += 1;
+
+        for i in &self.interpolation_stack {
+            buf[size..size + 4].copy_from_slice(&[
+                i.dollar_count,
+                i.open_brace_count,
+                i.quote_count,
+                i.string_type,
+            ]);
+            size += 4;
+        }
+
+        size
     }
 
+    /// `Deserialize`
     fn deserialize(&mut self, buf: &[u8]) {
-        Scanner::deserialize(self, buf)
+        self.quote_count = 0;
+        self.interpolation_stack.clear();
+        let mut size = 0;
+
+        if !buf.is_empty() {
+            self.quote_count = buf[size];
+            size += 1;
+            let n = buf[size] as usize;
+            size += 1;
+
+            for _ in 0..n {
+                self.interpolation_stack.push(Interpolation {
+                    dollar_count: buf[size],
+                    open_brace_count: buf[size + 1],
+                    quote_count: buf[size + 2],
+                    string_type: buf[size + 3],
+                });
+                size += 4;
+            }
+        }
+        // C: assert(size == length). Holds for every buffer serialize wrote.
     }
 }
 
@@ -464,6 +451,7 @@ pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arborist::ExternalScanner;
 
     fn roundtrip(s: &Scanner) -> (Scanner, Vec<u8>) {
         let mut buf = [0u8; SERIALIZATION_BUFFER_SIZE];
@@ -565,14 +553,6 @@ mod tests {
         s.quote_count = 3;
         s.interpolation_stack.push(ip(1, 0, 1, STRING_REGULAR));
         assert_eq!(s.serialize(&mut [0u8; SERIALIZATION_BUFFER_SIZE]), 0);
-    }
-
-    #[test]
-    fn iswspace_c_locale() {
-        // What darwin libc answers in the C locale for -2..0x10FFFF.
-        let want = [9, 10, 11, 12, 13, 32];
-        let got: Vec<i32> = (-2..0x110000).filter(|&c| iswspace(c)).collect();
-        assert_eq!(got, want, "iswspace true for {got:?}, want {want:?}");
     }
 }
 

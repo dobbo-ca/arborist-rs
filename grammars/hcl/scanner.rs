@@ -3,6 +3,7 @@
 //!
 //! skip_comment is not ported: C defines it and never calls it.
 
+use crate::cctype::{iswalnum, iswspace, iswxdigit};
 use arborist::{Lexer, Symbol};
 
 /// enum TokenType
@@ -26,26 +27,6 @@ const CTX_HEREDOC_TEMPLATE: u32 = 3;
 
 /// `CHAR_MAX`: 127, or 255 where char is unsigned (linux/arm64).
 const CHAR_MAX: usize = crate::cchar::MAX as usize;
-
-// The isw* functions are libc and locale dependent. The parser never calls setlocale, so the "C"
-// locale applies; there darwin and glibc classify only ASCII. Checked on darwin/arm64 against libc
-// for every value -2..0x2FFFF.
-
-fn iswspace(c: i32) -> bool {
-    c == b' ' as i32 || (b'\t' as i32..=b'\r' as i32).contains(&c)
-}
-
-fn iswalnum(c: i32) -> bool {
-    (b'0' as i32..=b'9' as i32).contains(&c)
-        || (b'a' as i32..=b'z' as i32).contains(&c)
-        || (b'A' as i32..=b'Z' as i32).contains(&c)
-}
-
-fn iswxdigit(c: i32) -> bool {
-    (b'0' as i32..=b'9' as i32).contains(&c)
-        || (b'a' as i32..=b'f' as i32).contains(&c)
-        || (b'A' as i32..=b'F' as i32).contains(&c)
-}
 
 /// accept_inplace
 fn accept_inplace(l: &mut Lexer<'_>, token: Tok) -> bool {
@@ -104,56 +85,6 @@ impl Scanner {
         }
     }
 
-    pub fn serialize(&self, buf: &mut [u8; crate::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        if self.context_stack.len() > CHAR_MAX {
-            return 0;
-        }
-
-        buf[..4].copy_from_slice(&(self.context_stack.len() as u32).to_le_bytes());
-        let mut size = 4;
-        for ctx in &self.context_stack {
-            let id = &ctx.heredoc_identifier;
-            if size + 4 + 4 + id.len() >= buf.len() {
-                return 0;
-            }
-            if id.len() > CHAR_MAX {
-                return 0;
-            }
-            buf[size..size + 4].copy_from_slice(&ctx.typ.to_le_bytes());
-            size += 4;
-            buf[size..size + 4].copy_from_slice(&(id.len() as u32).to_le_bytes());
-            size += 4;
-            buf[size..size + id.len()].copy_from_slice(id);
-            size += id.len();
-        }
-        size
-    }
-
-    pub fn deserialize(&mut self, buf: &[u8]) {
-        self.context_stack.clear();
-
-        if buf.is_empty() {
-            return;
-        }
-
-        let u32_at =
-            |at: usize| u32::from_le_bytes([buf[at], buf[at + 1], buf[at + 2], buf[at + 3]]);
-        let mut size = 0;
-        let context_stack_size = u32_at(size);
-        size += 4;
-        for _ in 0..context_stack_size {
-            let ctx = self.push(u32_at(size));
-            size += 4;
-
-            let heredoc_identifier_size = u32_at(size) as usize;
-            size += 4;
-            ctx.heredoc_identifier
-                .extend_from_slice(&buf[size..size + heredoc_identifier_size]);
-            size += heredoc_identifier_size;
-        }
-        // C asserts size == length here; true for anything `serialize` wrote.
-    }
-
     /// VEC_POP
     fn pop(&mut self) {
         self.context_stack.pop();
@@ -191,7 +122,9 @@ impl Scanner {
     fn in_directive_context(&self) -> bool {
         self.in_context_type(CTX_TEMPLATE_DIRECTIVE)
     }
+}
 
+impl arborist::ExternalScanner for Scanner {
     /// scan, tree_sitter_hcl_external_scanner_scan
     fn scan(&mut self, l: &mut Lexer<'_>, valid_symbols: &[bool]) -> bool {
         let valid = |t: Tok| valid_symbols[t as usize];
@@ -356,19 +289,55 @@ impl Scanner {
         // probably not handled by the external scanner
         false
     }
-}
-
-impl arborist::ExternalScanner for Scanner {
-    fn scan(&mut self, lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> bool {
-        Scanner::scan(self, lexer, valid_symbols)
-    }
 
     fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        Scanner::serialize(self, buf)
+        if self.context_stack.len() > CHAR_MAX {
+            return 0;
+        }
+
+        buf[..4].copy_from_slice(&(self.context_stack.len() as u32).to_le_bytes());
+        let mut size = 4;
+        for ctx in &self.context_stack {
+            let id = &ctx.heredoc_identifier;
+            if size + 4 + 4 + id.len() >= buf.len() {
+                return 0;
+            }
+            if id.len() > CHAR_MAX {
+                return 0;
+            }
+            buf[size..size + 4].copy_from_slice(&ctx.typ.to_le_bytes());
+            size += 4;
+            buf[size..size + 4].copy_from_slice(&(id.len() as u32).to_le_bytes());
+            size += 4;
+            buf[size..size + id.len()].copy_from_slice(id);
+            size += id.len();
+        }
+        size
     }
 
     fn deserialize(&mut self, buf: &[u8]) {
-        Scanner::deserialize(self, buf)
+        self.context_stack.clear();
+
+        if buf.is_empty() {
+            return;
+        }
+
+        let u32_at =
+            |at: usize| u32::from_le_bytes([buf[at], buf[at + 1], buf[at + 2], buf[at + 3]]);
+        let mut size = 0;
+        let context_stack_size = u32_at(size);
+        size += 4;
+        for _ in 0..context_stack_size {
+            let ctx = self.push(u32_at(size));
+            size += 4;
+
+            let heredoc_identifier_size = u32_at(size) as usize;
+            size += 4;
+            ctx.heredoc_identifier
+                .extend_from_slice(&buf[size..size + heredoc_identifier_size]);
+            size += heredoc_identifier_size;
+        }
+        // C asserts size == length here; true for anything `serialize` wrote.
     }
 
     fn reset(&mut self) -> bool {
@@ -384,6 +353,7 @@ pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arborist::ExternalScanner;
 
     fn stack(context_stack: Vec<Context>) -> Scanner {
         Scanner { context_stack }
@@ -397,7 +367,7 @@ mod tests {
     }
 
     pub(super) fn serialize(s: &Scanner) -> Vec<u8> {
-        let mut buf = [0u8; crate::SERIALIZATION_BUFFER_SIZE];
+        let mut buf = [0u8; arborist::SERIALIZATION_BUFFER_SIZE];
         let n = s.serialize(&mut buf);
         buf[..n].to_vec()
     }

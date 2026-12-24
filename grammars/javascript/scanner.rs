@@ -1,6 +1,8 @@
 //! Port of tree-sitter-javascript v0.25.0 `src/scanner.c` (gositter `grammars/javascript/scanner.go`). The scanner has no state: C create returns NULL, serialize writes nothing and
 //! deserialize ignores its input. `scan` is ported below.
 
+use crate::cctype::{iswalpha, iswdigit, iswspace};
+
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Scanner;
 
@@ -13,21 +15,6 @@ const TOK_LOGICAL_OR: usize = 4;
 const TOK_ESCAPE_SEQUENCE: usize = 5;
 const TOK_REGEX_PATTERN: usize = 6;
 const TOK_JSX_TEXT: usize = 7;
-
-// iswspace, iswalpha, iswdigit: libc in the "C" locale, which is what the cgo build runs in
-// (nothing calls setlocale): ASCII only, so U+0085, U+00A0 and U+2028 are not spaces here.
-
-fn iswspace(c: i32) -> bool {
-    c == 32 || (9..=13).contains(&c) // " ", \t..\r
-}
-
-fn iswalpha(c: i32) -> bool {
-    (65..=90).contains(&c) || (97..=122).contains(&c) // A-Z, a-z
-}
-
-fn iswdigit(c: i32) -> bool {
-    (48..=57).contains(&c) // 0-9
-}
 
 // scan_template_chars
 fn scan_template_chars(lexer: &mut arborist::Lexer<'_>) -> bool {
@@ -336,14 +323,6 @@ impl Scanner {
     pub fn new() -> Self {
         Scanner
     }
-
-    // tree_sitter_javascript_external_scanner_serialize
-    pub fn serialize(&self, _buf: &mut [u8; crate::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        0
-    }
-
-    // tree_sitter_javascript_external_scanner_deserialize
-    pub fn deserialize(&mut self, _buf: &[u8]) {}
 }
 
 impl arborist::ExternalScanner for Scanner {
@@ -392,13 +371,13 @@ impl arborist::ExternalScanner for Scanner {
         false
     }
 
-    fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        Scanner::serialize(self, buf)
+    // tree_sitter_javascript_external_scanner_serialize
+    fn serialize(&self, _buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
+        0
     }
 
-    fn deserialize(&mut self, buf: &[u8]) {
-        Scanner::deserialize(self, buf)
-    }
+    // tree_sitter_javascript_external_scanner_deserialize
+    fn deserialize(&mut self, _buf: &[u8]) {}
 }
 
 pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
@@ -408,12 +387,13 @@ pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arborist::ExternalScanner;
 
     // scanner_test.go TestSerializeRoundTrip
     #[test]
     fn serialize_round_trip() {
         let mut s = Scanner::new();
-        let mut buf = [0xAAu8; crate::SERIALIZATION_BUFFER_SIZE];
+        let mut buf = [0xAAu8; arborist::SERIALIZATION_BUFFER_SIZE];
         assert_eq!(s.serialize(&mut buf), 0, "Serialize != 0");
         for (i, &b) in buf.iter().enumerate() {
             assert_eq!(b, 0xAA, "Serialize wrote buf[{i}]");
@@ -421,29 +401,6 @@ mod tests {
         s.deserialize(&[]);
         s.deserialize(&buf);
         assert_eq!(s.serialize(&mut buf), 0, "Serialize after Deserialize != 0");
-    }
-
-    // libc "C" locale on darwin: ASCII only (scratch/scan/javascript/isw.c).
-    // scanner_test.go TestIsw
-    #[test]
-    fn isw() {
-        for c in -1i32..=0x3000 {
-            let sp = c == ' ' as i32
-                || c == '\t' as i32
-                || c == '\n' as i32
-                || c == 0x0B
-                || c == 0x0C
-                || c == '\r' as i32;
-            let al = (97..=122).contains(&(c | 0x20)) && c > 0; // 'a'..='z'
-            let di = (48..=57).contains(&c); // '0'..='9'
-            assert!(
-                iswspace(c) == sp && iswalpha(c) == al && iswdigit(c) == di,
-                "isw*({c:#x}) = {} {} {}, want {sp} {al} {di}",
-                iswspace(c),
-                iswalpha(c),
-                iswdigit(c)
-            );
-        }
     }
 }
 

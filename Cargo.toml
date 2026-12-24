@@ -21,6 +21,10 @@ unsafe_code = "deny"
 lto = "fat"
 codegen-units = 1
 
+# The slow tests are bound by the runtime crate; overflow checks and debug assertions stay on.
+[profile.test.package.arborist]
+opt-level = 2
+
 # gengrammar (parser.c -> tables) and arborist-grammars (21 grammars): see the grammar tests in
 # parity/README.md.
 [workspace]

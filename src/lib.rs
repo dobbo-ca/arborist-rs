@@ -3,26 +3,15 @@
 
 mod api;
 mod export;
-// The parser (plan Task 11) is the first user of language.rs's internals.
-#[allow(dead_code)]
 mod language;
-// The parser (plan Task 11) is the first user of these two; until then only their tests are.
-#[allow(dead_code)]
 mod length;
-#[allow(dead_code)]
 mod lexer;
 mod node;
 mod parser;
-// The parser (plan Task 11) is the first user of subtree.rs's internals.
-#[allow(dead_code)]
-mod subtree;
-// The parser (plan Task 11) is the first user of stack.rs's internals.
-#[allow(dead_code)]
 mod stack;
+mod subtree;
 #[cfg(test)]
 mod test_language;
-// Tree::empty and Tree::from_pool wait for the parser (plan Task 11).
-#[allow(dead_code)]
 mod tree;
 mod tree_cursor;
 
