@@ -1,12 +1,10 @@
 name: bench
-on: { workflow_dispatch: {}, push: { branches: [main] } }
+on: { workflow_dispatch: {} }
 permissions:
   contents: read
-# One group per ref, as ci.yml (PR #30). There is no pull_request trigger: a new run waits for
-# the one before it.
+# One group per ref, as ci.yml.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # plan Task 14, from dobbo-ca/deflate-rs bench.yml. Not a required check. The Go and Rust
   # parses run in one container, so the ratio compares the same machine.

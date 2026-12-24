@@ -35,7 +35,7 @@ None.
 
 ## Building
 
-CI builds everything: see `ci/Dockerfile` and `.github/workflows/ci.yml` (BuildKit on GitHub-hosted runners). A PR needs the `test` job; `arm64` runs on main.
+CI builds everything: see `ci/Dockerfile` and `.github/workflows/ci.yml` (BuildKit on GitHub-hosted runners). On a PR, comment `/ci` to run it (`.github/workflows/pr.yml`); merging needs the `ci` status.
 
 ## Issue tracking
 

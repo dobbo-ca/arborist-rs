@@ -1,7 +1,5 @@
 name: ci
 on:
-  pull_request: {}
-  push: { branches: [main] }
   workflow_dispatch: {}
   # /ci on a PR (pr.yml)
   workflow_call:
@@ -12,18 +10,14 @@ on:
         required: true
 permissions:
   contents: read
-# One group per ref (as graphify-rs PR #28). Main pushes share a group without cancel: a started
-# main run always finishes, and GitHub keeps only the newest pending one, so the main backlog cannot
-# grow. A PR run cancels its older run. A bead closes on any green main run at or after its commit.
+# One group per ref: a dispatched run waits for the one before it.
 concurrency:
   # A /ci call gets its own group: pr.yml cancels superseded runs.
   group: ${{ inputs.ref && format('ci-call-{0}', github.run_id) || format('{0}-{1}', github.workflow, github.ref) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # The checks run inside ci/Dockerfile with BuildKit on GitHub-hosted runners (pattern from
   # dobbo-ca/deflate-rs).
-  # A PR needs only `test`; arm64, parity and parity-arm64 (plan Task 12) run on main and on
-  # workflow_dispatch. A bead is done only when the main stages are green.
+  # All four jobs run on /ci and on workflow_dispatch. main only warms the cache (warm.yml).
   test:
     runs-on: ubuntu-latest
     # Kept at 60 minutes as headroom (gositter-rs-jmw).
@@ -44,11 +38,12 @@ jobs:
           target: ci
           push: false
           outputs: type=cacheonly
-          cache-from: type=gha,scope=arborist-rs-test
-          cache-to: ${{ github.event_name != 'pull_request' && !inputs.ref && 'type=gha,mode=max,scope=arborist-rs-test' || '' }}
+          cache-from: |
+            type=gha,scope=arborist-rs-test
+            type=gha,scope=arborist-rs-warm
+          cache-to: ${{ !inputs.ref && 'type=gha,mode=max,scope=arborist-rs-test' || '' }}
 
   arm64:
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     steps:
@@ -67,11 +62,12 @@ jobs:
           target: arm64
           push: false
           outputs: type=cacheonly
-          cache-from: type=gha,scope=arborist-rs-arm64
+          cache-from: |
+            type=gha,scope=arborist-rs-arm64
+            type=gha,scope=arborist-rs-warm-arm64
           cache-to: ${{ !inputs.ref && 'type=gha,mode=max,scope=arborist-rs-arm64' || '' }}
 
   parity:
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -90,11 +86,12 @@ jobs:
           target: parity
           push: false
           outputs: type=cacheonly
-          cache-from: type=gha,scope=arborist-rs-parity
+          cache-from: |
+            type=gha,scope=arborist-rs-parity
+            type=gha,scope=arborist-rs-warm
           cache-to: ${{ !inputs.ref && 'type=gha,mode=max,scope=arborist-rs-parity' || '' }}
 
   parity-arm64:
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     steps:
@@ -113,5 +110,7 @@ jobs:
           target: parity-arm64
           push: false
           outputs: type=cacheonly
-          cache-from: type=gha,scope=arborist-rs-parity-arm64
+          cache-from: |
+            type=gha,scope=arborist-rs-parity-arm64
+            type=gha,scope=arborist-rs-warm-arm64
           cache-to: ${{ !inputs.ref && 'type=gha,mode=max,scope=arborist-rs-parity-arm64' || '' }}

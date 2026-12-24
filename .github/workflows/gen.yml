@@ -1,7 +1,6 @@
 name: gen
 on:
   workflow_dispatch: {}
-  push: { branches: [main] }
   # /ci on a PR (pr.yml): grammar-parity only
   workflow_call:
     inputs:
@@ -11,11 +10,9 @@ on:
         required: true
 permissions:
   contents: read
-# One group per ref, as ci.yml: a started main run always finishes, only the newest pending main
-# run is kept, and a PR run cancels its older run.
+# One group per ref, as ci.yml.
 concurrency:
   group: ${{ inputs.ref && format('gen-call-{0}', github.run_id) || format('{0}-{1}', github.workflow, github.ref) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # Regenerates the grammar tables from the parser.c files pinned in grammars/grammars.lock and
   # uploads them as the artifact `grammars-gen`. Commit them with git (no build on the Mac); the
@@ -50,7 +47,7 @@ jobs:
           path: gen-out
           if-no-files-found: error
 
-  # Our tables against gositter's own Go tables (plan Task 6), on every push to main and on dispatch.
+  # Our tables against gositter's own Go tables (plan Task 6), on /ci and on dispatch.
   grammar-parity:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -70,5 +67,7 @@ jobs:
           target: grammar-parity
           push: false
           outputs: type=cacheonly
-          cache-from: type=gha,scope=arborist-rs-grammar-parity
+          cache-from: |
+            type=gha,scope=arborist-rs-grammar-parity
+            type=gha,scope=arborist-rs-warm
           cache-to: ${{ !inputs.ref && 'type=gha,mode=max,scope=arborist-rs-grammar-parity' || '' }}
