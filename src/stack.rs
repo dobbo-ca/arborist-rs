@@ -762,7 +762,7 @@ impl Stack {
         &self.slices
     }
 
-    /// ts_stack_new, minus the allocations.
+    /// ts_stack_new, minus the allocations. #[cfg(test)]
     pub(crate) fn init(&mut self, sp: &mut SubtreePool) {
         self.reset(sp);
     }
