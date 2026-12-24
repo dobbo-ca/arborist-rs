@@ -954,7 +954,8 @@ impl SubtreePool {
         h.visible_descendant_count
     }
 
-    /// ts_subtree_visible_child_count #[cfg(test)]
+    /// ts_subtree_visible_child_count
+    #[cfg(test)]
     pub(crate) fn visible_child_count(&self, s: Subtree) -> u32 {
         if s.is_inline() {
             return 0;
