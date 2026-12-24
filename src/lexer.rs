@@ -104,13 +104,6 @@ impl Lexer<'_> {
         self.state.column_data = ColumnData { value, valid: true };
     }
 
-    /// ts_lexer__increment_column_data
-    pub(crate) fn increment_column_data(&mut self) {
-        if self.state.column_data.valid {
-            self.state.column_data.value += 1;
-        }
-    }
-
     /// ts_lexer__invalidate_column_data
     pub(crate) fn invalidate_column_data(&mut self) {
         self.state.column_data = ColumnData {

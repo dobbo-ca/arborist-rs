@@ -1,6 +1,8 @@
 //! Port of tree-sitter-kotlin v1.1.0 `src/scanner.c` (gositter `grammars/kotlin/scanner.go`). The scanner has no state: C create returns NULL, serialize writes nothing and
 //! deserialize ignores its input. `scan` is ported below.
 
+use crate::cctype::{iswalnum, iswalpha, iswdigit, iswspace};
+
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Scanner;
 
@@ -16,22 +18,6 @@ const TOK_CONSTRUCTOR: usize = 7;
 const TOK_GET: usize = 8;
 const TOK_SET: usize = 9;
 const TOK_DOLLAR: usize = 10;
-
-// The wctype calls are libc and locale dependent. These are darwin in the "C" locale, which is
-// what the cgo build runs in: ASCII only, checked for every code point from -2 to 0x110000. musl
-// and some glibc locales also accept non-ASCII letters and spaces.
-
-fn iswspace(c: i32) -> bool {
-    c == 32 || (9..=13).contains(&c) // " ", \t..\r
-}
-
-fn iswalpha(c: i32) -> bool {
-    (65..=90).contains(&c) || (97..=122).contains(&c) // A-Z, a-z
-}
-
-fn iswdigit(c: i32) -> bool {
-    (48..=57).contains(&c) // 0-9
-}
 
 const MAX_WORD_SIZE: usize = 16;
 
@@ -365,23 +351,11 @@ fn scan_semi(lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> (usize,
     }
 }
 
-fn iswalnum(c: i32) -> bool {
-    iswalpha(c) || iswdigit(c)
-}
-
 impl Scanner {
     // tree_sitter_kotlin_external_scanner_create
     pub fn new() -> Self {
         Scanner
     }
-
-    // tree_sitter_kotlin_external_scanner_serialize
-    pub fn serialize(&self, _buf: &mut [u8; crate::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        0
-    }
-
-    // tree_sitter_kotlin_external_scanner_deserialize
-    pub fn deserialize(&mut self, _buf: &[u8]) {}
 }
 
 impl arborist::ExternalScanner for Scanner {
@@ -538,13 +512,13 @@ impl arborist::ExternalScanner for Scanner {
         false
     }
 
-    fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        Scanner::serialize(self, buf)
+    // tree_sitter_kotlin_external_scanner_serialize
+    fn serialize(&self, _buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
+        0
     }
 
-    fn deserialize(&mut self, buf: &[u8]) {
-        Scanner::deserialize(self, buf)
-    }
+    // tree_sitter_kotlin_external_scanner_deserialize
+    fn deserialize(&mut self, _buf: &[u8]) {}
 }
 
 pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
@@ -554,13 +528,14 @@ pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arborist::ExternalScanner;
 
     // C create returns NULL and serialize returns 0: the state is always empty.
     // scanner_test.go TestSerializeRoundTrip
     #[test]
     fn serialize_round_trip() {
         let mut s = Scanner::new();
-        let mut buf = [0xAAu8; crate::SERIALIZATION_BUFFER_SIZE];
+        let mut buf = [0xAAu8; arborist::SERIALIZATION_BUFFER_SIZE];
         assert_eq!(s.serialize(&mut buf), 0, "Serialize != 0");
         for (i, &b) in buf.iter().enumerate() {
             assert_eq!(b, 0xAA, "Serialize wrote buf[{i}]");

@@ -19,11 +19,11 @@ C runtime through it:
 
 | Stage | What it does |
 |---|---|
-| `go-oracle` | builds the Go `gsdump` as `cmd/gsdump` in a copy of the gositter v0.2.0 module (`CGO_ENABLED=0`; module checked against `parity/go/go.sum`), for amd64 and arm64 |
+| `go-oracle` | builds the Go `gsdump` as `cmd/gsdump` in a copy of the gositter v0.2.0 module (`CGO_ENABLED=0`; module checked against `parity/go/go.sum`) |
 | `go-run` | the Go dumps of the 1,289 regress inputs must equal the C goldens; then `gsdump gen` writes 16 mutants of each input (8 truncations, 4 line deletions, 2 line swaps, a stray `(` and `{`; seed 1) |
 | `parity` | `ci/parity.sh`, both tools on amd64: trees of the regress inputs and all mutants, LOG lines (inputs up to 16 KiB), stall counts (up to 8 KiB), quoted kind names; `diff -r` per dir |
 | `py-oracle` | `parity/py/tsdump.py`, the treedump format over py-tree-sitter (the C runtime, with the wheels in `parity/py/requirements.txt`, "C" locale): it must equal the C goldens of go, json and python; then its scala (v0.26.15) and swift (0.7.4) dumps are the goldens of those dirs, which `ci` checks against the committed ones and the gen job uploads (`regress/`). gositter v0.2.0 has scala v0.26.0 and no swift, so `go-run`, `parity`, the table oracle and the lex oracle skip both |
-| `parity-arm64` | `ci/parity.sh`, the aarch64 Rust tool and the arm64 Go tool under qemu-user: trees of the regress inputs and every 10th mutant |
+| `parity-arm64` | `ci/parity.sh` on an arm64 runner, the aarch64 Rust tool and the arm64 Go tool, both native: trees of the regress inputs and every 10th mutant |
 
 `gsdump bench` and `parity/bench.sh` time both tools in the `bench` stage (`.github/workflows/bench.yml`, on main
 and on dispatch): best of 5 runs of 20 parses per file, one row per grammar and one for `json_2000`. The table is
@@ -143,10 +143,10 @@ something that does not exist yet (a comment gives the bead). "Ported" is the su
 | `bash/reset_test.go` | 3 | 3 | 0 | 0 |
 | `cpp/scanner_test.go` | 4 | 4 | 0 | 0 |
 | `cpp/reset_test.go` | 2 | 2 | 0 | 0 |
-| `csharp/scanner_test.go` | 5 | 5 | 0 | 0 |
+| `csharp/scanner_test.go` | 4 | 4 | 0 | 0 |
 | `hcl/scanner_test.go` | 3 | 3 | 0 | 0 |
 | `hcl/reset_test.go` | 3 | 3 | 0 | 0 |
-| `javascript/scanner_test.go` | 4 | 4 | 0 | 0 |
+| `javascript/scanner_test.go` | 3 | 3 | 0 | 0 |
 | `julia/scanner_test.go` | 3 | 3 | 0 | 0 |
 | `kotlin/scanner_test.go` | 3 | 3 | 0 | 0 |
 | `lua/scanner_test.go` | 3 | 3 | 0 | 0 |
@@ -156,9 +156,12 @@ something that does not exist yet (a comment gives the bead). "Ported" is the su
 | `ruby/scanner_test.go` | 5 | 5 | 0 | 0 |
 | `rust/scanner_test.go` | 2 | 2 | 0 | 0 |
 | `scala/scanner_test.go` | 4 | 4 | 0 | 0 |
-| `tsx/scanner_test.go` | 3 | 3 | 0 | 0 |
-| `typescript/scanner_test.go` | 3 | 3 | 0 | 0 |
-| **Total** | **66** | **66** | **0** | **0** |
+| `tsx/scanner_test.go` | 2 | 2 | 0 | 0 |
+| `typescript/scanner_test.go` | 2 | 2 | 0 | 0 |
+| **Total** | **62** | **62** | **0** | **0** |
+
+The C-locale `isw*` tests of javascript, typescript, tsx and csharp are one shared test,
+`c_locale_classes` in `grammars/cctype.rs`, so they are not in the rows above.
 
 Beads: `.10` is `gositter-rs-vjz.10` (Task 10, generated `language()`), `.12` is `gositter-rs-vjz.12`
 (Task 12, `scan` and the `ExternalScanner` impl), `gositter-rs-2f0.11` is the runtime parser (the
@@ -171,8 +174,8 @@ tests.
 
 | Rust test | File | Status |
 |---|---|---|
-| `regress_json`, `error_recovery_memory_json`, `summaries_json`, `children_wide_json`, `dense_lookup_json` | `tests/` | json halves of the Go tests above, passing |
-| `parse_budget_boundary_json`, `parse_budget_count_stable_json`, `parse_budget_stops_json` | `tests/parser.rs` | json twins of the budget tests (plan Task 11), passing |
+| `regress_json`, `summaries_json` | `tests/` | json halves of the Go tests above, passing |
+| `parse_budget_boundary_json`, `parse_budget_stops_json` | `tests/parser.rs` | json twins of the budget tests (plan Task 11), passing |
 | `log_lines_cut_at_1023`, `kind_mask_after_parse` | `tests/parser.rs` | plan Task 11 and Review Focus 1, passing |
 | `parse_with_cancel_set`, `parse_with_cancel_thread` | `tests/parser.rs` | the cancel flag of `Limits` |
 | `parse_stops_hostile`, `work_census` | `tests/parser.rs` | the work cap of `parse`; `work_census` (ignored, release build) measures what `DEFAULT_WORK_PER_BYTE` is set from |
@@ -180,6 +183,7 @@ tests.
 | `kind_mask_threads` and the other `language::tests` | `src/language.rs` | passing |
 | `node_api_built_tree`, `cursor_built_tree`, `preorder_deep_small_stack` | `src/node/tests.rs` | Task 10b, passing |
 | `go_quote_cases`, `dump_fake_tree`, `sexp_only_up_to_depth_100`, `sampled_rule` | `treedump/tests/dump.rs` | passing |
+| `c_locale_classes` | `grammars/cctype.rs` | every `isw*` helper over -2..0x110000, passing |
 
 ## Lexer form (grammars plan Task 9)
 

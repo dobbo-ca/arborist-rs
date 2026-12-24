@@ -2,7 +2,7 @@
 # Copied from dobbo-ca/deflate-rs ci/Dockerfile. Every tool is installed before `COPY . .`, so a
 # new commit does not install it again.
 FROM rust:1.99.1-bookworm AS toolchain
-RUN rustup component add rustfmt clippy && rustup target add aarch64-unknown-linux-gnu
+RUN rustup component add rustfmt clippy
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo install cargo-deny --locked --version ~0.18
 WORKDIR /src
@@ -42,7 +42,7 @@ FROM src AS gen
 COPY --from=gen-src /parsers /parsers
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
     CARGO_TARGET_DIR=/gen-target cargo build --locked --release -p gengrammar \
-    && /gen-target/release/gengrammar --lock grammars/grammars.lock --src /parsers --out /out -j 4
+    && /gen-target/release/gengrammar --lock grammars/grammars.lock --src /parsers --out /out
 
 # The C runtime through py-tree-sitter (parity/py/tsdump.py), for scala and swift: gositter v0.2.0
 # has scala v0.26.0 and no swift, so the Go oracles cannot check them. First the tool must equal the
@@ -163,7 +163,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
 
 # The Go gsdump (parity/go/gsdump/main.go), built as cmd/gsdump inside a copy of the gositter v0.2.0
 # module so it can import internal/treedump. Pure Go (CGO_ENABLED=0); the module download is checked
-# against parity/go/go.sum. gsdump-arm64 is for parity-arm64.
+# against parity/go/go.sum.
 FROM golang:1.27-bookworm AS go-oracle
 ENV GOTOOLCHAIN=local CGO_ENABLED=0 GOFLAGS=-mod=readonly
 COPY parity/go /parity
@@ -172,7 +172,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     set -e; cd /parity; go mod download github.com/dobbo-ca/gositter; \
     cp -r "$(go list -m -f '{{.Dir}}' github.com/dobbo-ca/gositter)" /gst; chmod -R u+w /gst; \
     mkdir -p /gst/cmd/gsdump; cp /parity/gsdump/main.go /gst/cmd/gsdump/; cd /gst; \
-    go vet ./cmd/gsdump && go build -o /out/gsdump ./cmd/gsdump && GOARCH=arm64 go build -o /out/gsdump-arm64 ./cmd/gsdump
+    go vet ./cmd/gsdump && go build -o /out/gsdump ./cmd/gsdump
 
 # The Go oracle must equal the C goldens first: a red here is an oracle problem, not a port bug.
 # scala and swift goldens are the py-oracle's (gositter v0.2.0 has scala v0.26.0 and no swift).
@@ -212,39 +212,28 @@ COPY . .
 RUN find testdata/regress -name '*.dump.gz' -delete
 RUN cargo +nightly fuzz build
 
-# qemu-user and the aarch64 cross toolchain, for the arm64 stage.
-FROM toolchain AS qemu-tools
-RUN apt-get update && apt-get install -y --no-install-recommends qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross \
-    && rm -rf /var/lib/apt/lists/*
-ENV CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
-    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER="qemu-aarch64 -L /usr/aarch64-linux-gnu"
-
-FROM qemu-tools AS qemu-arm64
-COPY . .
-RUN find testdata/regress -name '*.dump.gz' -exec gunzip -k {} +
-
-# The aarch64 lint and the full test suite for aarch64 under qemu-user. aarch64-only code (NEON
+# The aarch64 lint and the full test suite on an arm64 runner. aarch64-only code (NEON
 # kernels, unsigned C char) is not compiled for x86_64, so it is linted here; this runs on main and
 # on dispatch, not on PRs (gositter-rs-jmw): an aarch64-only clippy error shows up after the merge.
-FROM qemu-arm64 AS arm64
+FROM src AS arm64
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/src/target,sharing=private \
-    sh ci/fresh.sh && cargo clippy --locked --workspace --all-targets --target aarch64-unknown-linux-gnu -- -D warnings
+    sh ci/fresh.sh && cargo clippy --locked --workspace --all-targets -- -D warnings
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/src/target,sharing=private \
-    sh ci/fresh.sh && cargo test --locked --workspace --target aarch64-unknown-linux-gnu
+    sh ci/fresh.sh && cargo test --locked --workspace
 
 # The trees on aarch64 (plan Review Focus 5: C char is unsigned on linux/arm64): the aarch64 Rust
-# gsdump against the arm64 Go gsdump, both under qemu-user, on the regress inputs and every 10th
-# mutant. Runs on main and on dispatch.
-FROM qemu-arm64 AS parity-arm64
+# gsdump against the arm64 Go gsdump, both native on an arm64 runner, on the regress inputs and
+# every 10th mutant. Runs on main and on dispatch.
+FROM src AS parity-arm64
 COPY --from=go-run /out /out
 COPY --from=go-run /extra10 /extra10
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/src/target,sharing=private \
-    sh ci/fresh.sh && cargo build --locked --release --target aarch64-unknown-linux-gnu --example gsdump \
-    && cp target/aarch64-unknown-linux-gnu/release/examples/gsdump /usr/local/bin/gsdump-rs
-RUN sh ci/parity.sh "qemu-aarch64 /out/gsdump-arm64" "qemu-aarch64 -L /usr/aarch64-linux-gnu /usr/local/bin/gsdump-rs" /extra10
+    sh ci/fresh.sh && cargo build --locked --release --example gsdump \
+    && cp target/release/examples/gsdump /usr/local/bin/gsdump-rs
+RUN sh ci/parity.sh /out/gsdump gsdump-rs /extra10
 
 # The bench (.github/workflows/bench.yml, plan Task 14): the Go and the Rust gsdump in one image,
 # so the ratio compares the same machine. bench.yml runs parity/bench.sh with `docker run`, so a

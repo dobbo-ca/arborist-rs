@@ -1,7 +1,8 @@
 //! Port of tree-sitter-swift 0.7.4 `src/scanner.c` (PyPI sdist): state, serialize,
 //! deserialize and scan.
 
-use crate::SERIALIZATION_BUFFER_SIZE;
+use crate::cctype::{iswalnum, iswspace};
+use arborist::SERIALIZATION_BUFFER_SIZE;
 
 // enum TokenType; the index is the external token index.
 #[allow(dead_code)]
@@ -227,40 +228,12 @@ pub struct Scanner {
     ongoing_raw_str_hash_count: u32,
 }
 
-/// `iswspace` in the "C" locale: true only for 9..13 and 32.
-fn iswspace(c: i32) -> bool {
-    // ' ', then \t \n \v \f \r.
-    c == 32 || (9..=13).contains(&c)
-}
-
-/// `iswalnum`, same measurement: ASCII letters and digits only.
-fn iswalnum(c: i32) -> bool {
-    (48..=57).contains(&c) || (65..=90).contains(&c) || (97..=122).contains(&c)
-}
-
 /// `s[i]` of a C string: the terminator reads as 0.
 fn cat(s: &[u8], i: usize) -> u8 {
     s.get(i).copied().unwrap_or(0)
 }
 
-impl Scanner {
-    /// `tree_sitter_swift_external_scanner_serialize`: the hash count, big-endian.
-    pub fn serialize(&self, buf: &mut [u8; SERIALIZATION_BUFFER_SIZE]) -> usize {
-        buf[..4].copy_from_slice(&self.ongoing_raw_str_hash_count.to_be_bytes());
-        4
-    }
-
-    /// `tree_sitter_swift_external_scanner_deserialize`. Fewer than 4 bytes (including the
-    /// empty reset call) leave the state untouched, exactly as in C.
-    pub fn deserialize(&mut self, buf: &[u8]) {
-        if buf.len() < 4 {
-            return;
-        }
-        // C ORs `(uint32_t) buffer[i]` where `char` is signed on x86; the bytes come from
-        // serialize and a hash count never reaches 2^31, so the sign never shows.
-        self.ongoing_raw_str_hash_count = u32::from_be_bytes([buf[0], buf[1], buf[2], buf[3]]);
-    }
-}
+impl Scanner {}
 
 fn advance(lexer: &mut arborist::Lexer<'_>) {
     lexer.advance(false);
@@ -1011,12 +984,21 @@ impl arborist::ExternalScanner for Scanner {
         false
     }
 
-    fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        Scanner::serialize(self, buf)
+    /// `tree_sitter_swift_external_scanner_serialize`: the hash count, big-endian.
+    fn serialize(&self, buf: &mut [u8; SERIALIZATION_BUFFER_SIZE]) -> usize {
+        buf[..4].copy_from_slice(&self.ongoing_raw_str_hash_count.to_be_bytes());
+        4
     }
 
+    /// `tree_sitter_swift_external_scanner_deserialize`. Fewer than 4 bytes (including the
+    /// empty reset call) leave the state untouched, exactly as in C.
     fn deserialize(&mut self, buf: &[u8]) {
-        Scanner::deserialize(self, buf)
+        if buf.len() < 4 {
+            return;
+        }
+        // C ORs `(uint32_t) buffer[i]` where `char` is signed on x86; the bytes come from
+        // serialize and a hash count never reaches 2^31, so the sign never shows.
+        self.ongoing_raw_str_hash_count = u32::from_be_bytes([buf[0], buf[1], buf[2], buf[3]]);
     }
 
     /// `tree_sitter_swift_external_scanner_reset` zeroes the only field, which is what
@@ -1034,6 +1016,7 @@ pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arborist::ExternalScanner;
 
     fn serialize(s: &Scanner) -> Vec<u8> {
         let mut buf = [0u8; SERIALIZATION_BUFFER_SIZE];
@@ -1074,7 +1057,6 @@ mod tests {
 
     #[test]
     fn reset_zeroes() {
-        use arborist::ExternalScanner;
         let mut s = Scanner {
             ongoing_raw_str_hash_count: 3,
         };

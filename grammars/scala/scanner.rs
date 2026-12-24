@@ -4,7 +4,8 @@
 //! The C `token_name` table, the `LOG` calls and `debug_indents` only feed
 //! debug logging and are dropped.
 
-use crate::SERIALIZATION_BUFFER_SIZE;
+use crate::cctype::{iswalnum, iswalpha, iswspace};
+use arborist::SERIALIZATION_BUFFER_SIZE;
 
 // enum TokenType. The index is the external token index.
 #[allow(dead_code)]
@@ -93,21 +94,8 @@ const fn ch(c: char) -> i32 {
     c as i32
 }
 
-// The C locale sets of iswspace, iswalpha and iswalnum, spelled out.
-fn is_space(c: i32) -> bool {
-    c == 32 || (9..=13).contains(&c)
-}
-
-fn is_alpha(c: i32) -> bool {
-    (97..=122).contains(&c) || (65..=90).contains(&c)
-}
-
-fn is_alnum(c: i32) -> bool {
-    is_alpha(c) || (48..=57).contains(&c)
-}
-
 fn is_word_start(c: i32) -> bool {
-    is_alpha(c) || c == ch('_') || c == ch('$')
+    iswalpha(c) || c == ch('_') || c == ch('$')
 }
 
 impl Scanner {
@@ -122,61 +110,6 @@ impl Scanner {
             after_colon_eol: 0,
             statement_indent: -1,
             lambda_column: -1,
-        }
-    }
-
-    /// `tree_sitter_scala_external_scanner_serialize`
-    pub fn serialize(&self, buf: &mut [u8; SERIALIZATION_BUFFER_SIZE]) -> usize {
-        // Too deep to fit: C stores nothing, so the state reads back as reset.
-        if (self.indents.len() + 7) * 2 > SERIALIZATION_BUFFER_SIZE {
-            return 0;
-        }
-
-        let mut size = 0;
-        let mut put = |v: i16| {
-            // memcpy of an int16_t, little-endian
-            buf[size..size + 2].copy_from_slice(&v.to_le_bytes());
-            size += 2;
-        };
-        put(self.last_indentation_size);
-        put(self.last_newline_count);
-        put(self.last_column);
-        put(self.last_char);
-        put(self.after_colon_eol);
-        put(self.statement_indent);
-        put(self.lambda_column);
-        for &v in &self.indents {
-            put(v);
-        }
-        size
-    }
-
-    /// `tree_sitter_scala_external_scanner_deserialize`
-    pub fn deserialize(&mut self, buf: &[u8]) {
-        self.indents.clear();
-        self.last_indentation_size = -1;
-        self.last_column = -1;
-        self.last_char = 0;
-        self.last_newline_count = 0;
-        self.after_colon_eol = 0;
-        self.statement_indent = -1;
-        self.lambda_column = -1;
-
-        if buf.is_empty() {
-            return;
-        }
-
-        // The length is always even and at least 14: it comes from serialize.
-        let get = |i: usize| i16::from_le_bytes([buf[i], buf[i + 1]]);
-        self.last_indentation_size = get(0);
-        self.last_newline_count = get(2);
-        self.last_column = get(4);
-        self.last_char = get(6);
-        self.after_colon_eol = get(8);
-        self.statement_indent = get(10);
-        self.lambda_column = get(12);
-        for size in (14..buf.len() - 1).step_by(2) {
-            self.indents.push(get(size));
         }
     }
 }
@@ -275,7 +208,7 @@ fn op_left_class(first: i32) -> u16 {
 }
 
 fn is_xml_name_start(c: i32) -> bool {
-    is_alpha(c) || c == ch('_') || c > 127
+    iswalpha(c) || c == ch('_') || c > 127
 }
 
 fn is_close_or_separator(c: i32) -> bool {
@@ -418,7 +351,7 @@ fn scan_word(lexer: &mut arborist::Lexer<'_>, word: &str) -> bool {
         advance(lexer);
     }
     // `match_` must not match the keyword `match`.
-    !(is_alnum(lexer.lookahead) || lexer.lookahead == ch('_') || lexer.lookahead == ch('$'))
+    !(iswalnum(lexer.lookahead) || lexer.lookahead == ch('_') || lexer.lookahead == ch('$'))
 }
 
 /// What `read_word` leaves in its `char buf[]`, plus its return value and the
@@ -450,7 +383,7 @@ fn read_word(lexer: &mut arborist::Lexer<'_>, cap: usize) -> Word {
     let mut count = 0usize;
     let mut not_keyword = false;
     let mut last = 0i32;
-    while is_alnum(lexer.lookahead) || lexer.lookahead == ch('_') || lexer.lookahead == ch('$') {
+    while iswalnum(lexer.lookahead) || lexer.lookahead == ch('_') || lexer.lookahead == ch('$') {
         if lexer.lookahead > 127 || len >= cap - 1 {
             not_keyword = true;
         } else {
@@ -486,7 +419,7 @@ fn skip_blanks_and_block_comments(lexer: &mut arborist::Lexer<'_>) {
 
 fn name_follows_word(lexer: &mut arborist::Lexer<'_>) -> bool {
     skip_blanks_and_block_comments(lexer);
-    is_alpha(lexer.lookahead)
+    iswalpha(lexer.lookahead)
         || lexer.lookahead == ch('_')
         || lexer.lookahead == ch('$')
         || lexer.lookahead == ch('`')
@@ -580,7 +513,7 @@ fn inline_modifier_follows(lexer: &mut arborist::Lexer<'_>) -> bool {
     if lexer.lookahead != ch('\n') && lexer.lookahead != ch('\r') {
         return false;
     }
-    while is_space(lexer.lookahead) {
+    while iswspace(lexer.lookahead) {
         advance(lexer);
     }
     const DEFINITION_STARTS: [&str; 17] = [
@@ -686,7 +619,7 @@ fn code_column_past_comments(lexer: &mut arborist::Lexer<'_>) -> i16 {
                 advance(lexer);
             }
         }
-        while !lexer.eof() && is_space(lexer.lookahead) {
+        while !lexer.eof() && iswspace(lexer.lookahead) {
             advance(lexer);
         }
         if lexer.eof() {
@@ -799,7 +732,7 @@ fn colon_lambda_follows(
                 break;
             }
         }
-    } else if is_alpha(lexer.lookahead) || lexer.lookahead == ch('_') || lexer.lookahead == ch('$')
+    } else if iswalpha(lexer.lookahead) || lexer.lookahead == ch('_') || lexer.lookahead == ch('$')
     {
         read_word(lexer, 2); // char word[2]
     } else {
@@ -859,7 +792,7 @@ fn has_operand(lexer: &mut arborist::Lexer<'_>) -> bool {
         if lexer.eof() {
             return false;
         }
-        if is_space(lexer.lookahead) {
+        if iswspace(lexer.lookahead) {
             advance(lexer);
             continue;
         }
@@ -1234,7 +1167,7 @@ impl Scanner {
         let mut newline_count = 0i16;
         let mut indentation_size = 0i16;
 
-        while is_space(lexer.lookahead) {
+        while iswspace(lexer.lookahead) {
             if lexer.lookahead == ch('\n') {
                 newline_count = newline_count.wrapping_add(1);
                 indentation_size = 0;
@@ -1581,7 +1514,7 @@ impl Scanner {
             && (lexer.lookahead == ch('e') || lexer.lookahead == ch(';'))
         {
             let mut line_start = true;
-            while lexer.lookahead == ch(';') || is_space(lexer.lookahead) {
+            while lexer.lookahead == ch(';') || iswspace(lexer.lookahead) {
                 if lexer.lookahead == ch(';') {
                     line_start = false;
                 } else if lexer.lookahead == ch('\n') {
@@ -1867,7 +1800,7 @@ impl Scanner {
             return false;
         }
 
-        while is_space(lexer.lookahead) {
+        while iswspace(lexer.lookahead) {
             if lexer.lookahead == ch('\n') {
                 newline_count = newline_count.wrapping_add(1);
             }
@@ -2448,12 +2381,59 @@ impl arborist::ExternalScanner for Scanner {
         res
     }
 
-    fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        Scanner::serialize(self, buf)
+    /// `tree_sitter_scala_external_scanner_serialize`
+    fn serialize(&self, buf: &mut [u8; SERIALIZATION_BUFFER_SIZE]) -> usize {
+        // Too deep to fit: C stores nothing, so the state reads back as reset.
+        if (self.indents.len() + 7) * 2 > SERIALIZATION_BUFFER_SIZE {
+            return 0;
+        }
+
+        let mut size = 0;
+        let mut put = |v: i16| {
+            // memcpy of an int16_t, little-endian
+            buf[size..size + 2].copy_from_slice(&v.to_le_bytes());
+            size += 2;
+        };
+        put(self.last_indentation_size);
+        put(self.last_newline_count);
+        put(self.last_column);
+        put(self.last_char);
+        put(self.after_colon_eol);
+        put(self.statement_indent);
+        put(self.lambda_column);
+        for &v in &self.indents {
+            put(v);
+        }
+        size
     }
 
+    /// `tree_sitter_scala_external_scanner_deserialize`
     fn deserialize(&mut self, buf: &[u8]) {
-        Scanner::deserialize(self, buf)
+        self.indents.clear();
+        self.last_indentation_size = -1;
+        self.last_column = -1;
+        self.last_char = 0;
+        self.last_newline_count = 0;
+        self.after_colon_eol = 0;
+        self.statement_indent = -1;
+        self.lambda_column = -1;
+
+        if buf.is_empty() {
+            return;
+        }
+
+        // The length is always even and at least 14: it comes from serialize.
+        let get = |i: usize| i16::from_le_bytes([buf[i], buf[i + 1]]);
+        self.last_indentation_size = get(0);
+        self.last_newline_count = get(2);
+        self.last_column = get(4);
+        self.last_char = get(6);
+        self.after_colon_eol = get(8);
+        self.statement_indent = get(10);
+        self.lambda_column = get(12);
+        for size in (14..buf.len() - 1).step_by(2) {
+            self.indents.push(get(size));
+        }
     }
 }
 
@@ -2464,6 +2444,7 @@ pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arborist::ExternalScanner;
 
     fn serialize(s: &Scanner) -> Vec<u8> {
         let mut buf = [0u8; SERIALIZATION_BUFFER_SIZE];
@@ -2570,11 +2551,11 @@ mod tests {
             let alpha = (0..128).contains(&c) && matches!(c | 0x20, 97..=122);
             let alnum = alpha || matches!(c, 48..=57);
             assert!(
-                is_space(c) == space && is_alpha(c) == alpha && is_alnum(c) == alnum,
-                "c = {c}: is_space {}, is_alpha {}, is_alnum {}",
-                is_space(c),
-                is_alpha(c),
-                is_alnum(c)
+                iswspace(c) == space && iswalpha(c) == alpha && iswalnum(c) == alnum,
+                "c = {c}: iswspace {}, iswalpha {}, iswalnum {}",
+                iswspace(c),
+                iswalpha(c),
+                iswalnum(c)
             );
         }
     }

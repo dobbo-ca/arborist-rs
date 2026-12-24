@@ -6,6 +6,7 @@
 extern crate self as arborist_grammars;
 
 pub mod cchar;
+mod cctype;
 pub mod lex;
 
 #[rustfmt::skip]
@@ -52,6 +53,3 @@ pub mod typescript;
 pub mod verilog;
 #[rustfmt::skip]
 pub mod zig;
-
-/// `SerializationBufferSize` of gositter `api.go:25`. Moves to the runtime crate when its scanner trait lands.
-pub const SERIALIZATION_BUFFER_SIZE: usize = 1024;

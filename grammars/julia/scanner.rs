@@ -120,14 +120,6 @@ impl Scanner {
     pub fn new() -> Self {
         Scanner
     }
-
-    // tree_sitter_julia_external_scanner_serialize
-    pub fn serialize(&self, _buf: &mut [u8; crate::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        0
-    }
-
-    // tree_sitter_julia_external_scanner_deserialize
-    pub fn deserialize(&mut self, _buf: &[u8]) {}
 }
 
 impl arborist::ExternalScanner for Scanner {
@@ -248,13 +240,13 @@ impl arborist::ExternalScanner for Scanner {
         false
     }
 
-    fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        Scanner::serialize(self, buf)
+    // tree_sitter_julia_external_scanner_serialize
+    fn serialize(&self, _buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
+        0
     }
 
-    fn deserialize(&mut self, buf: &[u8]) {
-        Scanner::deserialize(self, buf)
-    }
+    // tree_sitter_julia_external_scanner_deserialize
+    fn deserialize(&mut self, _buf: &[u8]) {}
 }
 
 pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
@@ -264,6 +256,7 @@ pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arborist::ExternalScanner;
 
     // C serialize returns 0 and deserialize ignores its input: every scanner state must serialize
     // to the same empty byte string.
@@ -271,7 +264,7 @@ mod tests {
     #[test]
     fn serialize_round_trip() {
         let mut s = Scanner::new();
-        let mut buf = [0xAAu8; crate::SERIALIZATION_BUFFER_SIZE];
+        let mut buf = [0xAAu8; arborist::SERIALIZATION_BUFFER_SIZE];
         assert_eq!(s.serialize(&mut buf), 0, "Serialize != 0");
         for (i, &b) in buf.iter().enumerate() {
             assert_eq!(b, 0xAA, "Serialize wrote buf[{i}]");

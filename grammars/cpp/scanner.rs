@@ -1,6 +1,7 @@
 //! Port of gositter `grammars/cpp/scanner.go` (tree-sitter-cpp v0.23.4 `src/scanner.c`): the
 //! scanner state, `serialize`, `deserialize`, `reset` and `scan`.
 
+use crate::cctype::iswspace;
 use arborist::{Lexer, Symbol};
 
 /// enum TokenType
@@ -8,12 +9,6 @@ use arborist::{Lexer, Symbol};
 enum Tok {
     RawStringDelimiter,
     RawStringContent,
-}
-
-/// iswspace in the "C" locale, which is what the C build runs in: checked on darwin for every code
-/// point and -1, only these six are space.
-fn iswspace(c: i32) -> bool {
-    c == b' ' as i32 || (b'\t' as i32..=b'\r' as i32).contains(&c)
 }
 
 /// `MAX_DELIMITER_LENGTH`.
@@ -38,29 +33,6 @@ impl Scanner {
     /// The state `new` returns.
     pub fn reset(&mut self) {
         *self = Self::default();
-    }
-
-    pub fn serialize(&self, buf: &mut [u8; crate::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        let mut size = 0;
-        for c in &self.delimiter[..usize::from(self.delimiter_length)] {
-            buf[size..size + SIZEOF_WCHAR].copy_from_slice(&c.to_le_bytes());
-            size += SIZEOF_WCHAR;
-        }
-        size
-    }
-
-    pub fn deserialize(&mut self, buf: &[u8]) {
-        // C asserts length % sizeof(wchar_t) == 0. The runtime only passes back what `serialize`
-        // wrote, so at most 64 bytes in whole wchar_t units.
-        self.delimiter_length = (buf.len() / SIZEOF_WCHAR) as u8;
-        // Entries past the new length keep their old value, as with C's memcpy. Nothing reads them.
-        for (d, c) in self
-            .delimiter
-            .iter_mut()
-            .zip(buf.as_chunks::<SIZEOF_WCHAR>().0)
-        {
-            *d = i32::from_le_bytes(*c);
-        }
     }
 
     /// scan_raw_string_delimiter
@@ -130,7 +102,9 @@ impl Scanner {
             l.advance(false);
         }
     }
+}
 
+impl arborist::ExternalScanner for Scanner {
     /// tree_sitter_cpp_external_scanner_scan
     fn scan(&mut self, l: &mut Lexer<'_>, valid_symbols: &[bool]) -> bool {
         if valid_symbols[Tok::RawStringDelimiter as usize]
@@ -153,19 +127,28 @@ impl Scanner {
 
         false
     }
-}
-
-impl arborist::ExternalScanner for Scanner {
-    fn scan(&mut self, lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> bool {
-        Scanner::scan(self, lexer, valid_symbols)
-    }
 
     fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {
-        Scanner::serialize(self, buf)
+        let mut size = 0;
+        for c in &self.delimiter[..usize::from(self.delimiter_length)] {
+            buf[size..size + SIZEOF_WCHAR].copy_from_slice(&c.to_le_bytes());
+            size += SIZEOF_WCHAR;
+        }
+        size
     }
 
     fn deserialize(&mut self, buf: &[u8]) {
-        Scanner::deserialize(self, buf)
+        // C asserts length % sizeof(wchar_t) == 0. The runtime only passes back what `serialize`
+        // wrote, so at most 64 bytes in whole wchar_t units.
+        self.delimiter_length = (buf.len() / SIZEOF_WCHAR) as u8;
+        // Entries past the new length keep their old value, as with C's memcpy. Nothing reads them.
+        for (d, c) in self
+            .delimiter
+            .iter_mut()
+            .zip(buf.as_chunks::<SIZEOF_WCHAR>().0)
+        {
+            *d = i32::from_le_bytes(*c);
+        }
     }
 
     fn reset(&mut self) -> bool {
@@ -181,9 +164,10 @@ pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arborist::ExternalScanner;
 
     pub(super) fn serialize(s: &Scanner) -> Vec<u8> {
-        let mut buf = [0u8; crate::SERIALIZATION_BUFFER_SIZE];
+        let mut buf = [0u8; arborist::SERIALIZATION_BUFFER_SIZE];
         let n = s.serialize(&mut buf);
         buf[..n].to_vec()
     }

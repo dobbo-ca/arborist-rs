@@ -2,7 +2,6 @@
 # The parity check (plan Task 12): the Go and the Rust gsdump over testdata/regress and the
 # mutants in <extra>, for every dir the Rust gsdump has; any byte difference fails. With "full",
 # also the LOG lines (inputs up to 16 KiB), the stall counts (up to 8 KiB) and the kind names.
-# A command can carry a prefix (qemu-aarch64), so $go and $rs are not quoted.
 # Usage: sh ci/parity.sh <go-gsdump> <rust-gsdump> <extra> [full]
 go=$1 rs=$2 extra=$3 full=$4 bad=0
 list=$($rs list) || exit 1

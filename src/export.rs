@@ -407,12 +407,6 @@ impl Parser {
         self.stack.nodes.capacity()
     }
 
-    /// Capacity of the stack link slab (gositter `LinkSlabCap`).
-    #[doc(hidden)]
-    pub fn link_slab_cap(&self) -> usize {
-        self.stack.more_links.capacity()
-    }
-
     /// Number of subtree heap chunks held (gositter `HeapChunks`).
     #[doc(hidden)]
     pub fn heap_chunks(&self) -> usize {
