@@ -19,6 +19,10 @@ A Cargo workspace.
 
 Trees must be C-exact, as in gositter's CONTRACT.md: the 1,455 C-made goldens in `testdata/regress` and the gositter (Go) dump tool are the oracles. The scala and swift goldens come from the C runtime through py-tree-sitter (`parity/py/tsdump.py`, the `py-oracle` stage), since gositter has neither at these versions.
 
+One difference, on purpose: the Kotlin scanner gives the zero-width class member separator before a
+`}` or a declaration keyword on the same line, so `class A { fun f() {} }` parses (the C scanner
+gives an error tree). `grammars/kotlin/scanner.rs`.
+
 ## No C
 
 No `cc`, `bindgen`, `-sys` crate or FFI to C. `deny.toml` bans `cc`, `cmake`, `bindgen`, `ring`, `aws-lc-*`, `openssl-sys`, `security-framework-sys` and `core-foundation-sys`; the `test` CI job runs `cargo deny check`. `unsafe` is allowed only in SIMD and hot kernels, each with a scalar oracle and a `<CRATE>_SIMD=scalar` override.
