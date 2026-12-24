@@ -2444,6 +2444,7 @@ pub(crate) fn new() -> Box<dyn arborist::ExternalScanner> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arborist::ExternalScanner;
 
     fn serialize(s: &Scanner) -> Vec<u8> {
         let mut buf = [0u8; SERIALIZATION_BUFFER_SIZE];
