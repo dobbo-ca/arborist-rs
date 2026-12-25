@@ -1714,7 +1714,7 @@ impl SubtreePool {
                     kinds |= lang.kind_bit(c_symbol);
 
                     let alias = lang.tables.alias_sequences.get(seq + structural_index);
-                    if alias != 0 && !child_extra {
+                    if alias != 0 && !child_extra && c_symbol != SYMBOL_END {
                         kinds |= lang.kind_bit(alias);
                         visible_descendant_count = visible_descendant_count.wrapping_add(1);
                         visible_child_count = visible_child_count.wrapping_add(1);
@@ -1883,7 +1883,7 @@ impl SubtreePool {
         }
 
         let alias = alias_sequence.map_or(0, |seq| lang.tables.alias_sequences.get(seq));
-        if alias != 0 && !child_extra {
+        if alias != 0 && !child_extra && self.symbol(child) != SYMBOL_END {
             kinds |= lang.kind_bit(alias);
             h.visible_descendant_count = h.visible_descendant_count.wrapping_add(1);
             visible_child_count = 1;

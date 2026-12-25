@@ -14,8 +14,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use arborist::{
-    DEFAULT_WORK_PER_BYTE, KEPT_HEAP_CHUNKS, Language, LanguageTables, Limits, LogType, Node,
-    Parser, Point, SHRINK_CHILDREN, SHRINK_NODES, Tree,
+    KEPT_HEAP_CHUNKS, Language, LanguageTables, Limits, LogType, Node, Parser, Point,
+    SHRINK_CHILDREN, SHRINK_NODES, Tree,
 };
 
 fn grammar(dir: &str) -> &'static Language {
@@ -401,16 +401,19 @@ fn stall_of(lang: &'static Language, src: &[u8]) -> u32 {
     lo
 }
 
-/// An unclosed julia macro block.
-const JULIA_STUCK: &[u8] = b"@testset \"t0\" begin\n    @testset \"t1\" begin\n        l2";
+/// An unclosed julia macro block. Under tree-sitter 0.25.0 error recovery it retried the
+/// same byte without end.
+const JULIA_UNCLOSED: &[u8] = b"@testset \"t0\" begin\n    @testset \"t1\" begin\n        l2";
 
-// An unclosed julia macro block retries the same byte without end: 14 s and
-// 1.4 GB with no limit. The stop must leave nothing behind, in this parser
+// A stall stop in the middle of a large parse must leave nothing behind, in this parser
 // or in the heap chunks it hands to the others.
 #[test]
 fn parse_budget_stops() {
     common::run_on_big_stack(|| {
-        let stuck = JULIA_STUCK;
+        // 8000 unclosed julia blocks: error recovery fills many heap chunks.
+        let stuck = "@testset \"t\" begin\n".repeat(8000);
+        let stuck = stuck.as_bytes();
+        let limit = stall_of(grammar("julia"), stuck) - 1;
         let src = "func f() { g(1, 2, 3) }\n".repeat(5000);
         let src = src.as_bytes();
         let go = grammar("go");
@@ -425,7 +428,7 @@ fn parse_budget_stops() {
 
         a.set_language(grammar("julia")).unwrap();
         assert!(
-            a.parse_budget(stuck, 65536).is_none(),
+            a.parse_budget(stuck, limit).is_none(),
             "parsed, want a stop"
         );
         assert_eq!(a.heap_chunks(), KEPT_HEAP_CHUNKS, "after the stop");
@@ -562,26 +565,19 @@ fn fuzz_source(name: &str, skip: usize) -> Vec<u8> {
     data[skip..].to_vec()
 }
 
-/// Inputs that error recovery retries without end: (name, grammar, source). The zig ones are
-/// fuzz timeouts.
+/// Inputs that need more than one advance call per byte: (name, grammar, source). Error
+/// recovery retries the same bytes under many stack versions.
 fn hostile_inputs() -> [(&'static str, &'static str, Vec<u8>); 3] {
     [
-        (
-            "zig_budget_timeout",
-            "zig",
-            fuzz_source("budget-timeout-334e3243", 5),
-        ),
-        (
-            "zig_parse_timeout",
-            "zig",
-            fuzz_source("parse-timeout-172d6bb6", 1),
-        ),
-        ("julia_macro_block", "julia", JULIA_STUCK.to_vec()),
+        ("kotlin_lt", "kotlin", "<".repeat(8000).into_bytes()),
+        ("cpp_template", "cpp", "a<b<(".repeat(8000).into_bytes()),
+        ("tsx_attribute", "tsx", "<a b={<".repeat(8000).into_bytes()),
     ]
 }
 
-// The default work cap stops the inputs that error recovery retries without end, after at
-// most DEFAULT_WORK_PER_BYTE advance calls per byte, and the stop leaves nothing behind.
+// The work cap stops a parse after at most work_per_byte advance calls per byte, and the
+// stop leaves nothing behind. No input is known to reach so the
+// cap here is 1.
 #[test]
 fn parse_stops_hostile() {
     common::run_on_big_stack(|| {
@@ -589,11 +585,17 @@ fn parse_stops_hostile() {
         let src = src.as_bytes();
         let go = grammar("go");
         let want = sexp_of(&mut parser(go), src);
+        let limits = Limits {
+            work_per_byte: 1,
+            ..NO_LIMITS
+        };
         for (name, dir, input) in hostile_inputs() {
             let mut p = parser(grammar(dir));
-            assert!(p.parse(&input).is_none(), "{name}: parsed, want a stop");
-            let (work, len) = (p.last_work(), input.len() as u64);
-            let cap = u64::from(DEFAULT_WORK_PER_BYTE) * (len + 1) + 1;
+            assert!(
+                p.parse_with(&input, &limits).is_none(),
+                "{name}: parsed, want a stop"
+            );
+            let (work, cap) = (p.last_work(), input.len() as u64 + 2);
             assert!(work <= cap, "{name}: work {work}, cap {cap}");
             let n = p.heap_chunks();
             assert!(
@@ -605,6 +607,21 @@ fn parse_stops_hostile() {
                 sexp_of(&mut p, src) == want,
                 "{name}: tree differs on the stopped parser"
             );
+        }
+    });
+}
+
+// The inputs that looped under tree-sitter 0.25.0 error recovery (the zig ones were fuzz
+// timeouts) finish under the default cap.
+#[test]
+fn parse_former_loops_finish() {
+    common::run_on_big_stack(|| {
+        for (dir, src) in [
+            ("zig", fuzz_source("budget-timeout-334e3243", 5)),
+            ("zig", fuzz_source("parse-timeout-172d6bb6", 1)),
+            ("julia", JULIA_UNCLOSED.to_vec()),
+        ] {
+            assert!(parser(grammar(dir)).parse(&src).is_some(), "{dir}: stopped");
         }
     });
 }
@@ -634,13 +651,13 @@ fn parse_with_cancel_set() {
     );
 }
 
-// A cancel flag set from another thread stops a parse that has no other limit. The julia
-// input is the one `parse_budget_stops` shows to loop through advance calls.
+// A cancel flag set from another thread stops a parse that has no other limit. The lua
+// input takes over a second in release, far past the 50 ms before the cancel.
 #[test]
 fn parse_with_cancel_thread() {
     common::run_on_big_stack(|| {
-        let [.., (name, dir, src)] = hostile_inputs();
-        let mut p = parser(grammar(dir));
+        let src = "for x = (".repeat(8000);
+        let mut p = parser(grammar("lua"));
         let cancel = AtomicBool::new(false);
         let limits = Limits {
             cancel: Some(&cancel),
@@ -651,7 +668,7 @@ fn parse_with_cancel_thread() {
                 std::thread::sleep(Duration::from_millis(50));
                 cancel.store(true, Ordering::Relaxed);
             });
-            assert!(p.parse_with(&src, &limits).is_none(), "{name}: parsed");
+            assert!(p.parse_with(src.as_bytes(), &limits).is_none(), "parsed");
         });
     });
 }
@@ -702,7 +719,7 @@ fn census_hostile(name: &str, lang: &'static Language, src: &[u8]) {
     }
 }
 
-// The work of every input that must finish, and where a cap stops the ones that never do.
+// The work of every input that must finish, and where a cap stops the hostile ones.
 // The regress corpus and the inputs other tests unwrap `parse` on set DEFAULT_WORK_PER_BYTE;
 // ns per work shows whether the unit follows CPU time. Run it in release with `--ignored
 // --nocapture`.

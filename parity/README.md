@@ -1,16 +1,25 @@
 # Parity with gositter
 
-The oracles are gositter v0.2.0 (7a27b30), a pure-Go port of the tree-sitter v0.25.0 runtime, and the
-C runtime through it:
+The runtime follows tree-sitter v0.25.10, the C library in py-tree-sitter 0.25.2. The oracles are
+gositter v0.2.0 (7a27b30), a pure-Go port of the tree-sitter v0.25.0 runtime, patched to v0.25.10
+behaviour (below), and the C runtime:
 
 1. **The C goldens.** `testdata/regress/<dir>/` holds 1,485 cases in 24 grammars: a source file and
    `<file>.dump.gz`, the dump the C runtime gave for it (gositter `oracle dump-c`; powershell, scala, sql and swift: the `py-oracle` stage below). The others are copied from
    gositter `testdata/regress` and committed gzipped; CI unzips them before the tests run, so arborist-rs
-   needs no gzip code. The dump format is gositter's `internal/treedump`, ported in `treedump/`.
+   needs no gzip code. 11 goldens (c-sharp, julia, lua, ruby, tsx) differ from gositter's: tree-sitter
+   v0.25.10 recovers from their errors in another way, and these are C 0.25.10 dumps. The dump format is gositter's `internal/treedump`, ported in `treedump/`.
 2. **The Go dump tool** (plan Task 12): a pure-Go `gsdump`, built with `CGO_ENABLED=0` inside a copy of the
    gositter v0.2.0 module, writes dumps, LOG lines, stall counts and quoted kind names for the regress
    inputs and their mutants; the Rust `gsdump` must write the same bytes. A difference is a bug in the
    port, never in the oracle.
+
+`parity/go/tree-sitter-0.25.10.patch` is applied to the copied module before the build (the gositter
+repository does not change). It ports the upstream commits that change a tree, a log line or a count:
+`02625fc9` (ignore empty external tokens that are extra), `3ad1c7d4` (error recovery loops) and
+`d7d0d9fe` (no alias on the `end` subtree). The other changes between v0.25.0 and v0.25.10 are in code
+that arborist does not have (queries, changed ranges, `goto_previous_sibling`, `symbol_for_name`,
+wasm) or change nothing that can be seen.
 
 ## The parity stages (plan Task 12)
 
@@ -19,7 +28,7 @@ C runtime through it:
 
 | Stage | What it does |
 |---|---|
-| `go-oracle` | builds the Go `gsdump` as `cmd/gsdump` in a copy of the gositter v0.2.0 module (`CGO_ENABLED=0`; module checked against `parity/go/go.sum`) |
+| `go-oracle` | builds the Go `gsdump` as `cmd/gsdump` in a copy of the gositter v0.2.0 module (`CGO_ENABLED=0`; module checked against `parity/go/go.sum`), with `parity/go/tree-sitter-0.25.10.patch` applied |
 | `go-run` | the Go dumps of the 1,289 regress inputs must equal the C goldens; then `gsdump gen` writes 16 mutants of each input (8 truncations, 4 line deletions, 2 line swaps, a stray `(` and `{`; seed 1) |
 | `parity` | `ci/parity.sh`, both tools on amd64: trees of the regress inputs and all mutants, LOG lines (inputs up to 16 KiB), stall counts (up to 8 KiB), quoted kind names; `diff -r` per dir |
 | `py-oracle` | `parity/py/tsdump.py`, the treedump format over py-tree-sitter (the C runtime, with the wheels in `parity/py/requirements.txt`, "C" locale): it must equal the C goldens of go, json and python; then its powershell (0.26.4), scala (v0.26.15), sql (0.3.11) and swift (0.7.4) dumps are the goldens of those dirs, which `ci` checks against the committed ones and the gen job uploads (`regress/`). gositter v0.2.0 has scala v0.26.0 and none of the other three, so `go-run`, `parity`, the table oracle and the lex oracle skip all four |
@@ -178,6 +187,7 @@ tests.
 | `parse_budget_boundary_json`, `parse_budget_stops_json` | `tests/parser.rs` | json twins of the budget tests (plan Task 11), passing |
 | `log_lines_cut_at_1023`, `kind_mask_after_parse` | `tests/parser.rs` | plan Task 11 and Review Focus 1, passing |
 | `parse_with_cancel_set`, `parse_with_cancel_thread` | `tests/parser.rs` | the cancel flag of `Limits` |
+| `parse_former_loops_finish` | `tests/parser.rs` | inputs that looped before tree-sitter v0.25.10 now parse |
 | `parse_stops_hostile`, `work_census` | `tests/parser.rs` | the work cap of `parse`; `work_census` (ignored, release build) measures what `DEFAULT_WORK_PER_BYTE` is set from |
 | `graphify_api` | `tests/graphify_api.rs` | graphify's 20 adapter methods, passing |
 | `kind_mask_threads` and the other `language::tests` | `src/language.rs` | passing |

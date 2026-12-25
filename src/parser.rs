@@ -652,29 +652,32 @@ impl Parser {
                         *self.tree.pool.external_scanner_state(external_token)
                             != self.scanner_buf[..external_scanner_state_len as usize];
 
-                    // When recovering from an error, ignore any zero-length external tokens
-                    // unless they have changed the external scanner's state. This avoids
-                    // infinite loops, because the lexer is looking for any possible token
-                    // here.
+                    // Ignore an empty external token that does not change the scanner's state
+                    // during error recovery, or if it is an extra: it does not change the
+                    // parse state, so it would loop forever.
                     if lexer.state.token_end_position.bytes <= current_position.bytes
-                        && (error_mode
-                            || !self
-                                .stack
-                                .has_advanced_since_error(&self.tree.pool, version))
                         && !external_scanner_state_changed
                     {
-                        if lexer.state.logger.is_some() {
-                            let symbol = lang
-                                .tables
-                                .external_scanner
-                                .symbol_map
-                                .get(lexer.result_symbol as usize);
-                            lb(lexer)
-                                .s("ignore_empty_external_token symbol:")
-                                .s(self.sym_name(symbol))
-                                .log(lexer);
+                        let symbol = lang
+                            .tables
+                            .external_scanner
+                            .symbol_map
+                            .get(lexer.result_symbol as usize);
+                        let token_is_extra = lang.next_state(parse_state, symbol) == parse_state;
+                        if error_mode
+                            || !self
+                                .stack
+                                .has_advanced_since_error(&self.tree.pool, version)
+                            || token_is_extra
+                        {
+                            if lexer.state.logger.is_some() {
+                                lb(lexer)
+                                    .s("ignore_empty_external_token symbol:")
+                                    .s(self.sym_name(symbol))
+                                    .log(lexer);
+                            }
+                            found_token = false;
                         }
-                        found_token = false;
                     }
                 }
 
@@ -1066,6 +1069,7 @@ impl Parser {
         self.stack.pop_count(&mut self.tree.pool, version, count);
         let pop = std::mem::take(&mut self.stack.slices);
         let mut removed_version_count = 0u32;
+        let halted_version_count = self.stack.halted_version_count();
         let mut i = 0usize;
         while i < pop.len() {
             let mut slice = pop[i];
@@ -1073,12 +1077,18 @@ impl Parser {
 
             // The version count may be exceeded temporarily, but only by a limited
             // threshold.
-            if slice_version > MAX_VERSION_COUNT + MAX_VERSION_COUNT_OVERFLOW {
+            if slice_version > MAX_VERSION_COUNT + MAX_VERSION_COUNT_OVERFLOW + halted_version_count
+            {
                 self.stack
                     .remove_version(&mut self.tree.pool, slice_version);
                 self.tree.pool.array_delete(&mut slice.subtrees);
                 removed_version_count += 1;
                 while i + 1 < pop.len() {
+                    if lexer.state.logger.is_some() {
+                        lb(lexer)
+                            .s("aborting reduce with too many versions")
+                            .log(lexer);
+                    }
                     let mut next_slice = pop[i + 1];
                     if next_slice.version != slice.version {
                         break;
@@ -1652,10 +1662,26 @@ impl Parser {
         let mut i = previous_version_count;
         while i < self.stack.version_count() {
             if !self.stack.is_active(i) {
+                if lexer.state.logger.is_some() {
+                    lb(lexer).s("removed paused version:").u(i).log(lexer);
+                }
                 self.stack.remove_version(&mut self.tree.pool, i);
             } else {
                 i += 1;
             }
+        }
+
+        // If the parser is still in the error state at the end of the file, just wrap
+        // everything in an ERROR node and terminate.
+        if self.tree.pool.is_eof(lookahead) {
+            if lexer.state.logger.is_some() {
+                lb(lexer).s("recover_eof").log(lexer);
+            }
+            let mut children = SubtreeArray::default();
+            let parent = self.tree.pool.new_error_node(&mut children, false, lang);
+            self.stack.push(&self.tree.pool, version, parent, false, 1);
+            self.accept(lexer, version, lookahead);
+            return;
         }
 
         // If strategy 1 succeeded, a new stack version can handle the current lookahead
@@ -1670,19 +1696,6 @@ impl Parser {
         if did_recover && self.tree.pool.has_external_scanner_state_change(lookahead) {
             self.stack.halt(version);
             self.tree.pool.release(lookahead);
-            return;
-        }
-
-        // If the parser is still in the error state at the end of the file, just wrap
-        // everything in an ERROR node and terminate.
-        if self.tree.pool.is_eof(lookahead) {
-            if lexer.state.logger.is_some() {
-                lb(lexer).s("recover_eof").log(lexer);
-            }
-            let mut children = SubtreeArray::default();
-            let parent = self.tree.pool.new_error_node(&mut children, false, lang);
-            self.stack.push(&self.tree.pool, version, parent, false, 1);
-            self.accept(lexer, version, lookahead);
             return;
         }
 
@@ -1909,6 +1922,7 @@ impl Parser {
             // state. REDUCE actions always create a new stack version, whereas SHIFT
             // actions update the existing stack version and terminate this loop.
             let n = count as usize;
+            let mut did_reduce = false;
             let mut last_reduction_version = STACK_VERSION_NONE;
             for i in 0..n {
                 let action = lang.tables.parse_actions.get(first + i);
@@ -1973,6 +1987,7 @@ impl Parser {
                             is_fragile,
                             end_of_non_terminal_extra,
                         );
+                        did_reduce = true;
                         if reduction_version != STACK_VERSION_NONE {
                             last_reduction_version = reduction_version;
                         }
@@ -2015,9 +2030,12 @@ impl Parser {
                 continue;
             }
 
-            // A non-terminal extra rule was reduced and merged into an existing stack
-            // version. This version can be discarded.
-            if lookahead == NULL_SUBTREE {
+            // A reduction was performed, but was merged into an existing stack version. This
+            // version can be discarded.
+            if did_reduce || lookahead == NULL_SUBTREE {
+                if lookahead != NULL_SUBTREE {
+                    self.tree.pool.release(lookahead);
+                }
                 self.stack.halt(version);
                 return true;
             }
@@ -2063,7 +2081,10 @@ impl Parser {
             // Mark this version as paused and continue processing any other stack versions
             // that exist. If all versions end up paused, then error recovery is needed.
             if lexer.state.logger.is_some() {
-                lb(lexer).s("detect_error").log(lexer);
+                lb(lexer)
+                    .s("detect_error lookahead:")
+                    .s(self.tree_name(lookahead))
+                    .log(lexer);
             }
             self.stack.pause(version, lookahead);
             return true;
@@ -2177,6 +2198,7 @@ impl Parser {
                         has_unpaused_version = true;
                     } else {
                         self.stack.remove_version(&mut self.tree.pool, i);
+                        made_changes = true;
                         n -= 1;
                         // Go: i--, then i++.
                         continue;
