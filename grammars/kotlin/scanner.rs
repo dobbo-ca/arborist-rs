@@ -100,6 +100,23 @@ fn scan_words(
     false
 }
 
+// Whether the next word is a hard keyword that starts a declaration.
+fn at_declaration_keyword(lexer: &mut arborist::Lexer<'_>) -> bool {
+    let mut word = [0u8; MAX_WORD_SIZE];
+    let mut n = 0;
+    while n < MAX_WORD_SIZE && (iswalnum(lexer.lookahead) || lexer.lookahead == '_' as i32) {
+        word[n] = lexer.lookahead as u8;
+        n += 1;
+        lexer.advance(true);
+    }
+    // A non-ASCII letter continues the word: `funé` is an identifier, not `fun`.
+    lexer.lookahead < 128
+        && matches!(
+            &word[..n],
+            b"class" | b"fun" | b"interface" | b"object" | b"typealias" | b"val" | b"var"
+        )
+}
+
 // Where the semicolon block leaves to. The C labels, in source order.
 const ENTRY_START: usize = 0; // no semicolon token valid: line 358
 const ENTRY_NOT_IS: usize = 1; // continue_not_is_from_semi
@@ -171,6 +188,16 @@ fn scan_semi(lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> (usize,
                     return (ENTRY_Q_DOT, false);
                 }
                 return (ENTRY_RETURN, false);
+            }
+            // The next two arms are not in scanner.c, which answers false for both. The grammar
+            // wants a separator after every class member and kotlinc does not, so `{ fun f() }`
+            // and `{ fun f() {} fun g() }` get a zero-width one. SEMI is valid in blocks and in
+            // error recovery: both keep the C answer.
+            Some('}') if !valid_symbols[TOK_SEMI] => return (ENTRY_RETURN, true),
+            // ponytail: hard keywords only, which cannot continue the member before. A second
+            // member that starts with a modifier, an annotation or `init` still needs a `;`.
+            Some('c' | 'f' | 'i' | 'o' | 't' | 'v') if !valid_symbols[TOK_SEMI] => {
+                return (ENTRY_RETURN, at_declaration_keyword(lexer));
             }
             Some('i') => return (ENTRY_RETURN, scan_word(lexer, "import")),
             Some(';') => {
@@ -594,6 +621,30 @@ mod parser_tests {
             let tree = p.parse(src.as_bytes()).unwrap();
             let got = tree.root_node().to_sexp();
             assert_eq!(got, want, "{src:?}");
+        }
+    }
+
+    // graphify-rs#315: the last member of a one-line class body, and a member that follows another
+    // on its line. The C scanner gives no separator there, so these trees differ from C's.
+    #[test]
+    fn class_members_on_one_line() {
+        let mut p = arborist::Parser::new();
+        p.set_language(super::super::language()).unwrap();
+        for src in [
+            "class A { fun g() {} }",
+            "object O { val x = 1 }",
+            "class A { class B { class C {} } }",
+            "class A { class B {} class C {} }",
+            "class A { companion object { init { f() } } fun g() {} }",
+            "enum class E { A; fun f() {} }",
+            "class A { val a = 1 /* c */ }",
+            "class A {\n val x = a funé b\n}",
+        ] {
+            let got = p.parse(src.as_bytes()).unwrap().root_node().to_sexp();
+            assert!(
+                !got.contains("ERROR") && !got.contains("MISSING"),
+                "{src:?}: {got}"
+            );
         }
     }
 }
