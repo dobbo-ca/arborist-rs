@@ -9,7 +9,6 @@ usage: python -I tsdump.py <dir> <in> <out>
     in byte order of the names, as `gsdump dump`.
 """
 
-import importlib
 import os
 import sys
 import threading
@@ -236,7 +235,8 @@ def main():
     if len(sys.argv) != 4:
         sys.exit("usage: tsdump.py <dir> <in> <out>")
     d, inp, out = sys.argv[1:]
-    mod = importlib.import_module(MODULES[d])
+    # fromlist: a dotted name gives the submodule, not its top package.
+    mod = __import__(MODULES[d], fromlist=["language"])
     lang = ts.Language(mod.language())
     parser = ts.Parser(lang)
     os.makedirs(out, exist_ok=True)
