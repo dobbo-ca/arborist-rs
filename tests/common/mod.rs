@@ -7,11 +7,13 @@ use std::path::{Path, PathBuf};
 use arborist::Language;
 
 /// The directories under `testdata/regress`, as gositter `regress_test.go:39-61`.
-pub const DIRS: [&str; 24] = [
+pub const DIRS: [&str; 26] = [
     "bash",
     "c",
     "cpp",
     "c-sharp",
+    "elixir",
+    "erlang",
     "go",
     "hcl",
     "java",
@@ -42,6 +44,8 @@ pub fn language(dir: &str) -> Option<&'static Language> {
         "c" => Some(arborist_grammars::c::language()),
         "c-sharp" => Some(arborist_grammars::csharp::language()),
         "cpp" => Some(arborist_grammars::cpp::language()),
+        "elixir" => Some(arborist_grammars::elixir::language()),
+        "erlang" => Some(arborist_grammars::erlang::language()),
         "go" => Some(arborist_grammars::golang::language()),
         "hcl" => Some(arborist_grammars::hcl::language()),
         "java" => Some(arborist_grammars::java::language()),

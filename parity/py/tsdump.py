@@ -1,5 +1,6 @@
 """The C-runtime oracle for the grammars gositter v0.2.0 does not have at the locked version
-(scala v0.26.15, swift 0.7.4): the C runtime through py-tree-sitter, with the grammar wheels
+(scala v0.26.15, swift 0.7.4,
+powershell 0.26.4, sql 0.3.11, elixir 0.3.5, erlang of tree-sitter-language-pack 0.11.0): the C runtime through py-tree-sitter, with the grammar wheels
 graphifyy installs. The dump format is `treedump/src/lib.rs` (gositter `internal/treedump`),
 line for line, so its output is compared byte for byte with the Rust `gsdump dump`.
 
@@ -8,6 +9,7 @@ usage: python -I tsdump.py <dir> <in> <out>
     in byte order of the names, as `gsdump dump`.
 """
 
+import importlib
 import os
 import sys
 import threading
@@ -15,8 +17,11 @@ import threading
 import tree_sitter as ts
 
 # Regress dir -> grammar module. A grammar is listed only where it is checked against goldens
-# (json, python, go: this tool against the C goldens) or against the Rust tool (scala, swift).
+# (json, python, go: this tool against the C goldens) or against the Rust tool (the others).
 MODULES = {
+    "elixir": "tree_sitter_elixir",
+    # graphifyy loads erlang from the language pack.
+    "erlang": "tree_sitter_language_pack.bindings.erlang",
     "go": "tree_sitter_go",
     "json": "tree_sitter_json",
     "powershell": "tree_sitter_powershell",
@@ -231,7 +236,7 @@ def main():
     if len(sys.argv) != 4:
         sys.exit("usage: tsdump.py <dir> <in> <out>")
     d, inp, out = sys.argv[1:]
-    mod = __import__(MODULES[d])
+    mod = importlib.import_module(MODULES[d])
     lang = ts.Language(mod.language())
     parser = ts.Parser(lang)
     os.makedirs(out, exist_ok=True)
