@@ -1,0 +1,12 @@
+#!/usr/bin/env escript
+%%% -*- coding: utf-8 -*-
+-module('sample').
+-behaviour(gen_server).
+-include("sample.hrl").
+-include_lib("kernel/include/logger.hrl").
+-export([run/1, 'quoted'/0, handle_call/3]).
+-import(lists, [map/2]).
+-record(state, {value = 0 :: integer(), name}).
+-type result() :: {ok, term()} | error.
+-opaque t(A) :: [A].
+-callback init(Args :: term()) -> resul

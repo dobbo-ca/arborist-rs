@@ -57,6 +57,8 @@ fn the_real_lock() {
             "c",
             "cpp",
             "csharp",
+            "elixir",
+            "erlang",
             "golang",
             "hcl",
             "java",
@@ -84,6 +86,7 @@ fn the_real_lock() {
         assert_eq!(e.module, e.module.to_lowercase(), "{}", e.pkg);
         assert_eq!(e.sum.len(), 64, "{}", e.pkg);
         let want = match e.pkg.as_str() {
+            "erlang" => "parsers/erlang/src",
             "php" => "php/src",
             "tsx" => "tsx/src",
             "typescript" => "typescript/src",
