@@ -1,0 +1,189 @@
+--- a/parser.go
++++ b/parser.go
+@@ -424,18 +424,19 @@
+ 					p.scannerBuf[:externalScannerStateLen],
+ 				)
+ 
+-				// When recovering from an error, ignore any zero-length
+-				// external tokens unless they have changed the external
+-				// scanner's state. This avoids infinite loops, because the
+-				// lexer is looking for any possible token here.
++				// Ignore an empty external token that does not change the
++				// scanner's state during error recovery, or if it is an extra:
++				// it does not change the parse state, so it would loop forever.
+ 				if lexer.tokenEndPosition.bytes <= currentPosition.bytes &&
+-					(errorMode || !p.stack.hasAdvancedSinceError(version)) &&
+ 					!externalScannerStateChanged {
+-					if lexer.logger != nil {
+-						p.log(p.lb().s("ignore_empty_external_token symbol:").
+-							s(p.symName(lang.ExternalScanner.SymbolMap[lexer.ResultSymbol])))
++					symbol := lang.ExternalScanner.SymbolMap[lexer.ResultSymbol]
++					tokenIsExtra := lang.nextState(parseState, symbol) == parseState
++					if errorMode || !p.stack.hasAdvancedSinceError(version) || tokenIsExtra {
++						if lexer.logger != nil {
++							p.log(p.lb().s("ignore_empty_external_token symbol:").s(p.symName(symbol)))
++						}
++						foundToken = false
+ 					}
+-					foundToken = false
+ 				}
+ 			}
+ 
+@@ -717,17 +718,21 @@
+ 	// parent node and push it in place of the children.
+ 	pop := p.stack.popCount(version, count)
+ 	removedVersionCount := uint32(0)
++	haltedVersionCount := p.stack.haltedVersionCount()
+ 	for i := 0; i < len(pop); i++ {
+ 		slice := pop[i]
+ 		sliceVersion := slice.version - removedVersionCount
+ 
+ 		// The version count may be exceeded temporarily, but only by a
+ 		// limited threshold.
+-		if sliceVersion > maxVersionCount+maxVersionCountOverflow {
++		if sliceVersion > maxVersionCount+maxVersionCountOverflow+haltedVersionCount {
+ 			p.stack.removeVersion(sliceVersion)
+ 			sp.arrayDelete(&slice.subtrees)
+ 			removedVersionCount++
+ 			for i+1 < len(pop) {
++				if p.lexer.logger != nil {
++					p.log(p.lb().s("aborting reduce with too many versions"))
++				}
+ 				nextSlice := pop[i+1]
+ 				if nextSlice.version != slice.version {
+ 					break
+@@ -1213,9 +1218,25 @@
+ 	// attempt. Remove those versions.
+ 	for i := previousVersionCount; i < p.stack.versionCount(); i++ {
+ 		if !p.stack.isActive(i) {
++			if p.lexer.logger != nil {
++				p.log(p.lb().s("removed paused version:").u(i))
++			}
+ 			p.stack.removeVersion(i)
+ 			i--
++		}
++	}
++
++	// If the parser is still in the error state at the end of the file,
++	// just wrap everything in an ERROR node and terminate.
++	if sp.isEOF(lookahead) {
++		if p.lexer.logger != nil {
++			p.log(p.lb().s("recover_eof"))
+ 		}
++		children := subtreeArray{}
++		parent := sp.newErrorNode(&children, false, p.language)
++		p.stack.push(version, parent, false, 1)
++		p.accept(version, lookahead)
++		return
+ 	}
+ 
+ 	// If strategy 1 succeeded, a new stack version can handle the current
+@@ -1233,19 +1254,6 @@
+ 		return
+ 	}
+ 
+-	// If the parser is still in the error state at the end of the file,
+-	// just wrap everything in an ERROR node and terminate.
+-	if sp.isEOF(lookahead) {
+-		if p.lexer.logger != nil {
+-			p.log(p.lb().s("recover_eof"))
+-		}
+-		children := subtreeArray{}
+-		parent := sp.newErrorNode(&children, false, p.language)
+-		p.stack.push(version, parent, false, 1)
+-		p.accept(version, lookahead)
+-		return
+-	}
+-
+ 	// Do not recover if the result would clearly be worse than some
+ 	// existing stack version.
+ 	newCost := currentErrorCost + errorCostPerSkippedTree +
+@@ -1410,6 +1418,7 @@
+ 		// current state. REDUCE actions always create a new stack version,
+ 		// whereas SHIFT actions update the existing stack version and
+ 		// terminate this loop.
++		didReduce := false
+ 		lastReductionVersion := stackVersionNone
+ 		for i := 0; i < len(actions); i++ {
+ 			action := actions[i]
+@@ -1436,6 +1445,7 @@
+ 				return true
+ 
+ 			case ParseActionTypeReduce:
++				didReduce = true
+ 				isFragile := len(actions) > 1
+ 				endOfNonTerminalExtra := lookahead == nullSubtree
+ 				if p.lexer.logger != nil {
+@@ -1492,9 +1502,12 @@
+ 			continue
+ 		}
+ 
+-		// A non-terminal extra rule was reduced and merged into an existing
+-		// stack version. This version can be discarded.
+-		if lookahead == nullSubtree {
++		// A reduction was performed, but was merged into an existing stack
++		// version. This version can be discarded.
++		if didReduce || lookahead == nullSubtree {
++			if lookahead != nullSubtree {
++				sp.release(lookahead)
++			}
+ 			p.stack.halt(version)
+ 			return true
+ 		}
+@@ -1534,7 +1547,7 @@
+ 		// any other stack versions that exist. If all versions end up
+ 		// paused, then error recovery is needed.
+ 		if p.lexer.logger != nil {
+-			p.log(p.lb().s("detect_error"))
++			p.log(p.lb().s("detect_error lookahead:").s(p.treeName(lookahead)))
+ 		}
+ 		p.stack.pause(version, lookahead)
+ 		return true
+@@ -1634,6 +1647,7 @@
+ 					hasUnpausedVersion = true
+ 				} else {
+ 					p.stack.removeVersion(i)
++					madeChanges = true
+ 					i--
+ 					n--
+ 				}
+--- a/stack.go	2026-12-25 12:18:10
++++ b/stack.go	2026-12-25 12:18:09
+@@ -749,6 +749,17 @@
+ 	return uint32(len(s.heads))
+ }
+ 
++// ts_stack_halted_version_count
++func (s *stack) haltedVersionCount() uint32 {
++	n := uint32(0)
++	for i := range s.heads {
++		if s.heads[i].status == stackStatusHalted {
++			n++
++		}
++	}
++	return n
++}
++
+ // ts_stack_state
+ func (s *stack) state(version uint32) StateID {
+ 	return s.nodes[s.heads[version].node].state
+--- a/subtree.go	2026-12-25 12:18:10
++++ b/subtree.go	2026-12-25 12:18:09
+@@ -1556,7 +1556,7 @@
+ 		visibleDescendantCount += cVisibleDescendantCount
+ 		kinds |= lang.kindBit(cSymbol)
+ 
+-		if aliasSequence != nil && aliasSequence[structuralIndex] != 0 && !childExtra {
++		if aliasSequence != nil && aliasSequence[structuralIndex] != 0 && !childExtra && cSymbol != SymbolEnd {
+ 			kinds |= lang.kindBit(aliasSequence[structuralIndex])
+ 			visibleDescendantCount++
+ 			visibleChildCount++
+@@ -1696,7 +1696,7 @@
+ 		childNamed = cf&fNamed != 0
+ 	}
+ 
+-	if aliasSequence != nil && aliasSequence[0] != 0 && !childExtra {
++	if aliasSequence != nil && aliasSequence[0] != 0 && !childExtra && sp.symbol(child) != SymbolEnd {
+ 		kinds |= lang.kindBit(aliasSequence[0])
+ 		h.visibleDescendantCount++
+ 		visibleChildCount = 1

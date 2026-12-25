@@ -170,7 +170,8 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
 
 # The Go gsdump (parity/go/gsdump/main.go), built as cmd/gsdump inside a copy of the gositter v0.2.0
 # module so it can import internal/treedump. Pure Go (CGO_ENABLED=0); the module download is checked
-# against parity/go/go.sum.
+# against parity/go/go.sum. v0.2.0 behaves as tree-sitter 0.25.0, so the copy gets the upstream
+# runtime changes up to 0.25.10 that arborist has (parity/go/tree-sitter-0.25.10.patch).
 FROM golang:1.27-bookworm AS go-oracle
 ENV GOTOOLCHAIN=local CGO_ENABLED=0 GOFLAGS=-mod=readonly
 COPY parity/go /parity
@@ -179,6 +180,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     set -e; cd /parity; go mod download github.com/dobbo-ca/gositter; \
     cp -r "$(go list -m -f '{{.Dir}}' github.com/dobbo-ca/gositter)" /gst; chmod -R u+w /gst; \
     mkdir -p /gst/cmd/gsdump; cp /parity/gsdump/main.go /gst/cmd/gsdump/; cd /gst; \
+    git apply /parity/tree-sitter-0.25.10.patch; \
     go vet ./cmd/gsdump && go build -o /out/gsdump ./cmd/gsdump
 
 # The Go oracle must equal the C goldens first: a red here is an oracle problem, not a port bug.
