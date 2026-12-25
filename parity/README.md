@@ -25,12 +25,12 @@ C runtime through it:
 | `py-oracle` | `parity/py/tsdump.py`, the treedump format over py-tree-sitter (the C runtime, with the wheels in `parity/py/requirements.txt`, "C" locale): it must equal the C goldens of go, json and python; then its scala (v0.26.15) and swift (0.7.4) dumps are the goldens of those dirs, which `ci` checks against the committed ones and the gen job uploads (`regress/`). gositter v0.2.0 has scala v0.26.0 and no swift, so `go-run`, `parity`, the table oracle and the lex oracle skip both |
 | `parity-arm64` | `ci/parity.sh` on an arm64 runner, the aarch64 Rust tool and the arm64 Go tool, both native: trees of the regress inputs and every 10th mutant |
 
-`gsdump bench` and `parity/bench.sh` time both tools in the `bench` stage (`.github/workflows/bench.yml`, on main
-and on dispatch): best of 5 runs of 20 parses per file, one row per grammar and one for `json_2000`. The table is
+`gsdump bench` and `parity/bench.sh` time both tools in the `bench` stage (`.github/workflows/bench.yml`, on
+dispatch): best of 5 runs of 20 parses per file, one row per grammar and one for `json_2000`. The table is
 in the run summary; the spec gate (Rust at most 1.10x of Go) is printed, not enforced.
 
 A dir that the Rust `gsdump list` does not have yet is printed as skipped. The `parity` and `parity-arm64`
-jobs run on main and on `workflow_dispatch`. A LOG difference with equal trees points at the runtime; a
+jobs run on `/ci` and on `workflow_dispatch`. A LOG difference with equal trees points at the runtime; a
 first difference in an `L` line inside an external scan points at the scanner.
 
 ## Count table

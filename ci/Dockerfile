@@ -213,8 +213,8 @@ RUN find testdata/regress -name '*.dump.gz' -delete
 RUN cargo +nightly fuzz build
 
 # The aarch64 lint and the full test suite on an arm64 runner. aarch64-only code (NEON
-# kernels, unsigned C char) is not compiled for x86_64, so it is linted here; this runs on main and
-# on dispatch, not on PRs (gositter-rs-jmw): an aarch64-only clippy error shows up after the merge.
+# kernels, unsigned C char) is not compiled for x86_64, so it is linted here; this runs on /ci and
+# on dispatch.
 FROM src AS arm64
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/src/target,sharing=private \
@@ -225,7 +225,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
 
 # The trees on aarch64 (plan Review Focus 5: C char is unsigned on linux/arm64): the aarch64 Rust
 # gsdump against the arm64 Go gsdump, both native on an arm64 runner, on the regress inputs and
-# every 10th mutant. Runs on main and on dispatch.
+# every 10th mutant. Runs on /ci and on dispatch.
 FROM src AS parity-arm64
 COPY --from=go-run /out /out
 COPY --from=go-run /extra10 /extra10
@@ -244,3 +244,14 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
     --mount=type=cache,target=/src/target,sharing=private \
     sh ci/fresh.sh && cargo build --locked --release --example gsdump \
     && cp target/release/examples/gsdump /usr/local/bin/gsdump-rs
+
+# Cache warm-up (.github/workflows/warm.yml, on main): the stages that do not depend on the Rust
+# sources. warm-arm64 is the arm64 runner's share.
+FROM scratch AS warm-arm64
+COPY --from=toolchain /usr/local/cargo/bin /cargo-bin
+COPY --from=go-run /extra10 /extra10
+
+FROM warm-arm64 AS warm
+COPY --from=gen-src /parsers /parsers
+COPY --from=py-oracle /py-out /py-out
+COPY --from=grammar-oracle /oracle-out /oracle-out

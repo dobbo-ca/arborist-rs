@@ -1,15 +1,13 @@
 name: fuzz
 on:
   schedule: [{ cron: '17 3 * * *' }]
-  # A PR that changes the targets or this file is fuzzed for 120 s per target before it merges.
-  pull_request:
-    paths: [fuzz/**, .github/workflows/fuzz.yml]
   workflow_dispatch:
     inputs:
       max_total_time:
         description: Seconds per target
         default: '600'
-  # /ci on a PR that changes the targets (pr.yml): 120 s per target
+  # /ci on a PR that changes the targets, the root manifest, the lockfile or a workflow (pr.yml):
+  # 120 s per target
   workflow_call:
     inputs:
       ref:
@@ -18,10 +16,9 @@ on:
         required: true
 permissions:
   contents: read
-# One group per ref, as ci.yml (PR #30): a PR run cancels its older run; other runs wait.
+# One group per ref, as ci.yml.
 concurrency:
   group: ${{ inputs.ref && format('fuzz-call-{0}', github.run_id) || format('{0}-{1}', github.workflow, github.ref) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # plan Task 13; the targets are in fuzz/fuzz_targets. Copied from dobbo-ca/deflate-rs fuzz.yml,
   # without the simd axis and the arm64 job.
@@ -33,7 +30,7 @@ jobs:
         target: [parse, budget, advance_run]
     timeout-minutes: 60
     env:
-      MAX_TOTAL_TIME: ${{ inputs.max_total_time || ((github.event_name == 'pull_request' || inputs.ref) && '120') || '600' }}
+      MAX_TOTAL_TIME: ${{ inputs.max_total_time || (inputs.ref && '120') || '600' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { lfs: false, ref: '${{ inputs.ref }}', persist-credentials: false }
@@ -52,7 +49,7 @@ jobs:
           push: false
           tags: arborist-fuzz:local
           cache-from: type=gha,scope=arborist-rs-fuzz
-          cache-to: ${{ github.event_name != 'pull_request' && !inputs.ref && 'type=gha,mode=max,scope=arborist-rs-fuzz' || '' }}
+          cache-to: ${{ !inputs.ref && 'type=gha,mode=max,scope=arborist-rs-fuzz' || '' }}
       # The corpus is kept between runs: restored here, copied into the container, copied back
       # out and saved, so a run goes on from where the last one stopped. One cache per target; the
       # newest is restored.
