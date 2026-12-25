@@ -57,7 +57,7 @@ it runs green in the `test` job.
 | go | 51 | python | 63 | verilog | 61 |
 | hcl | 21 | ruby | 70 | zig | 47 |
 | java | 53 | javascript | 85 | json | 50 |
-| swift | 88 | | | | |
+| swift | 88 | powershell | 13 | sql | 17 |
 
 `tests/regress.rs` `corpus_is_complete_and_unzipped` checks these counts.
 
