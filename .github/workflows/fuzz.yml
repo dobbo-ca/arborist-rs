@@ -26,8 +26,11 @@ jobs:
   # plan Task 13; the targets are in fuzz/fuzz_targets. Copied from dobbo-ca/deflate-rs fuzz.yml,
   # without the simd axis and the arm64 job.
   # One job builds the three targets and fixes the input list of each (corpus, testdata/regress
-  # sources, testdata/fuzz). Every input is in one of SHARDS shards, and each shard fuzzes for
-  # MAX_TOTAL_TIME / SHARDS, so a target gets the same CPU seconds in a quarter of the wall time.
+  # sources, testdata/fuzz). Each shard fuzzes for MAX_TOTAL_TIME / SHARDS, so a target gets the
+  # same CPU seconds in a quarter of the wall time. Loading the parse and budget inputs takes
+  # minutes, so every one is in one of their SHARDS shards; advance_run loads them in seconds, so
+  # each of its shards takes them all. A shard that starts from a part saves as "new" some inputs
+  # that the other parts already cover; nothing minimises the corpus.
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -72,7 +75,8 @@ jobs:
           mkdir -p lists
           for t in parse budget advance_run; do
             mkdir -p "corpus/$t"
-            find "corpus/$t" testdata/regress testdata/fuzz -type f ! -name '*.dump.gz' | LC_ALL=C sort > "lists/$t"
+            # -size +0: libFuzzer skips empty files and leaves them out of its count.
+            find "corpus/$t" testdata/regress testdata/fuzz -type f -size +0 ! -name '*.dump.gz' | LC_ALL=C sort > "lists/$t"
             echo "$t: $(wc -l < "lists/$t") inputs"
           done
           tar -czf fuzz-run.tgz fuzz-bin corpus lists
@@ -107,7 +111,9 @@ jobs:
         run: |
           tar -xzf fuzz-run.tgz
           mkdir -p work/in work/new work/crashers
-          awk -v n="$SHARDS" -v s="$SHARD" 'NR % n == s' "lists/$TARGET" > "work/list-$SHARD"
+          n=$SHARDS s=$SHARD
+          if [ "$TARGET" = advance_run ]; then n=1 s=0; fi
+          awk -v n="$n" -v s="$s" 'NR % n == s' "lists/$TARGET" > "work/list-$SHARD"
           i=0; while IFS= read -r f; do i=$((i+1)); cp "$f" "work/in/$i"; done < "work/list-$SHARD"
           docker run --rm --network none -e ASAN_OPTIONS=detect_odr_violation=0 \
             -v "$PWD/fuzz-bin:/fuzz:ro" -v "$PWD/work:/work" \
@@ -135,7 +141,7 @@ jobs:
   # every input of the list.
   merge:
     needs: [build, fuzz]
-    if: always() && needs.build.result == 'success'
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -162,7 +168,7 @@ jobs:
           path: corpus
           key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
       - shell: bash
-        run: cat shards/out/list-* | LC_ALL=C sort | diff - "lists/$TARGET"
+        run: cat shards/out/list-* | LC_ALL=C sort -u | diff - "lists/$TARGET"
 
   # A failed, cancelled or timed-out scheduled run opens one issue, "Scheduled <workflow> run
   # failed" (label scheduled-failure), or adds a comment to it while it is open. A green run or
