@@ -109,10 +109,12 @@ fn at_declaration_keyword(lexer: &mut arborist::Lexer<'_>) -> bool {
         n += 1;
         lexer.advance(true);
     }
-    matches!(
-        &word[..n],
-        b"class" | b"fun" | b"interface" | b"object" | b"typealias" | b"val" | b"var"
-    )
+    // A non-ASCII letter continues the word: `funé` is an identifier, not `fun`.
+    lexer.lookahead < 128
+        && matches!(
+            &word[..n],
+            b"class" | b"fun" | b"interface" | b"object" | b"typealias" | b"val" | b"var"
+        )
 }
 
 // Where the semicolon block leaves to. The C labels, in source order.
@@ -636,6 +638,7 @@ mod parser_tests {
             "class A { companion object { init { f() } } fun g() {} }",
             "enum class E { A; fun f() {} }",
             "class A { val a = 1 /* c */ }",
+            "class A {\n val x = a funé b\n}",
         ] {
             let got = p.parse(src.as_bytes()).unwrap().root_node().to_sexp();
             assert!(
