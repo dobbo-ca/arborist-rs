@@ -9,11 +9,18 @@ on:
       max_total_time:
         description: Seconds per target
         default: '600'
+  # /ci on a PR that changes the targets (pr.yml): 120 s per target
+  workflow_call:
+    inputs:
+      ref:
+        description: PR head to test (set by pr.yml)
+        type: string
+        required: true
 permissions:
   contents: read
 # One group per ref, as ci.yml (PR #30): a PR run cancels its older run; other runs wait.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ inputs.ref && format('fuzz-call-{0}', github.run_id) || format('{0}-{1}', github.workflow, github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # plan Task 13; the targets are in fuzz/fuzz_targets. Copied from dobbo-ca/deflate-rs fuzz.yml,
@@ -26,10 +33,10 @@ jobs:
         target: [parse, budget, advance_run]
     timeout-minutes: 60
     env:
-      MAX_TOTAL_TIME: ${{ inputs.max_total_time || (github.event_name == 'pull_request' && '120') || '600' }}
+      MAX_TOTAL_TIME: ${{ inputs.max_total_time || ((github.event_name == 'pull_request' || inputs.ref) && '120') || '600' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { lfs: false }
+        with: { lfs: false, ref: '${{ inputs.ref }}', persist-credentials: false }
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
         with:
           driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
@@ -45,7 +52,7 @@ jobs:
           push: false
           tags: arborist-fuzz:local
           cache-from: type=gha,scope=arborist-rs-fuzz
-          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max,scope=arborist-rs-fuzz' || '' }}
+          cache-to: ${{ github.event_name != 'pull_request' && !inputs.ref && 'type=gha,mode=max,scope=arborist-rs-fuzz' || '' }}
       # The corpus is kept between runs: restored here, copied into the container, copied back
       # out and saved, so a run goes on from where the last one stopped. One cache per target; the
       # newest is restored.
@@ -72,7 +79,8 @@ jobs:
           path: crashers
       - if: always()
         run: docker cp fuzz:/src/fuzz/corpus/${{ matrix.target }}/. corpus/${{ matrix.target }}/ || true
-      - if: always()
+      # Not from /ci: it runs on the default branch, so PR code would write the nightly corpus.
+      - if: always() && !inputs.ref
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: corpus
