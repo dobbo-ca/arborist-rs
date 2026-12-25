@@ -115,8 +115,7 @@ fn scan_quoted_content(lexer: &mut Lexer<'_>, token: usize) -> bool {
             }
         } else if eat(lexer, b'\\') {
             // In a heredoc the newline is not escaped: it is needed to see the end delimiter.
-            if !(is_heredoc && at(lexer, b'\n'))
-                && (supports_interpol || at(lexer, end_delimiter))
+            if !(is_heredoc && at(lexer, b'\n')) && (supports_interpol || at(lexer, end_delimiter))
             {
                 return has_content;
             }

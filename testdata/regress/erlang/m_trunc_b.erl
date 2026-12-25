@@ -32,5 +32,3 @@ run(X) when X > 0, is_integer(X); X =:= -1 ->
     """",
     W = ~b"""
     b
-    """,
-   
