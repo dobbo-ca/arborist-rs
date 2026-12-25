@@ -3,8 +3,15 @@
 # new commit does not install it again.
 FROM rust:1.99.1-bookworm AS toolchain
 RUN rustup component add rustfmt clippy
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    cargo install cargo-deny --locked --version ~0.18
+# The released cargo-deny binary, pinned by sha256: compiling it took 3 to 5 minutes.
+RUN set -e; v=0.18.9; a=$(uname -m); case $a in \
+        x86_64) sum=491d04e4c05d7c92582e3d40ec94126c52472a546326a6d29473a5a4e73babd2;; \
+        aarch64) sum=8bc65cc9f5573e1538f914a227e87f70586a50922b73d0def28ffd6f74514a53;; \
+        *) echo "cargo-deny: no pinned hash for $a"; exit 1;; \
+    esac; f=cargo-deny-$v-$a-unknown-linux-musl; \
+    curl -fsSL --retry 3 -o /tmp/deny.tar.gz "https://github.com/EmbarkStudios/cargo-deny/releases/download/$v/$f.tar.gz"; \
+    echo "$sum  /tmp/deny.tar.gz" | sha256sum -c -; \
+    tar -xzf /tmp/deny.tar.gz -C /usr/local/cargo/bin --strip-components=1 "$f/cargo-deny"; rm /tmp/deny.tar.gz
 WORKDIR /src
 
 FROM toolchain AS src
@@ -201,9 +208,11 @@ RUN sh ci/parity.sh /out/gsdump gsdump-rs /extra full
 
 # Fuzzing (.github/workflows/fuzz.yml, plan Task 13), as dobbo-ca/deflate-rs: nightly and
 # cargo-fuzz, with the targets built into the image. fuzz/ is its own workspace (README,
-# Differences). The workflow runs the image with `docker create`/`start`, so a BuildKit cache hit
-# cannot skip the fuzzing. The seeds are the regress sources, without the goldens.
-FROM toolchain AS fuzz-tools
+# Differences). The workflow takes only the binaries (fuzz-out) and runs them outside the build, so
+# a BuildKit cache hit cannot skip the fuzzing. The seeds are the regress sources, without the
+# goldens. Not from `toolchain`: fuzzing needs none of its tools.
+FROM rust:1.99.1-bookworm AS fuzz-tools
+WORKDIR /src
 RUN rustup toolchain install nightly --profile minimal \
     && cargo install cargo-fuzz --locked --version 0.13.1
 
@@ -211,6 +220,12 @@ FROM fuzz-tools AS fuzz
 COPY . .
 RUN find testdata/regress -name '*.dump.gz' -delete
 RUN cargo +nightly fuzz build
+
+# The three target binaries, for `outputs: type=local` (.github/workflows/fuzz.yml).
+FROM scratch AS fuzz-out
+COPY --from=fuzz /src/fuzz/target/x86_64-unknown-linux-gnu/release/parse \
+    /src/fuzz/target/x86_64-unknown-linux-gnu/release/budget \
+    /src/fuzz/target/x86_64-unknown-linux-gnu/release/advance_run /
 
 # The aarch64 lint and the full test suite on an arm64 runner. aarch64-only code (NEON
 # kernels, unsigned C char) is not compiled for x86_64, so it is linted here; this runs on /ci and
