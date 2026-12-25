@@ -1,6 +1,7 @@
 //! Port of gositter `grammars/python/scanner.go` (tree-sitter-python v0.25.0 `src/scanner.c`): the
 //! scanner state, `serialize`, `deserialize`, `reset` and `scan`.
 
+use crate::lex::{advance_in, ascii_except};
 use arborist::{ExternalScanner, Lexer, Symbol};
 
 /// enum TokenType. The scanner's own order; it is not the order of the grammar's externals for the
@@ -21,6 +22,11 @@ enum Tok {
     CloseBrace,
     Except,
 }
+
+// What string content and a comment take without a look: in a string, every character that
+// some delimiter gives a meaning is left out.
+static STRING_RUN: [bool; 256] = ascii_except(b"\n\\{}'\"`");
+static COMMENT_RUN: [bool; 256] = ascii_except(b"\n");
 
 // enum Flags. A delimiter is one byte of these.
 const FLAG_SINGLE_QUOTE: u8 = 1 << 0;
@@ -199,7 +205,7 @@ impl arborist::ExternalScanner for Scanner {
                 {
                     return false;
                 }
-                l.advance(false);
+                advance_in(l, &STRING_RUN, false);
                 has_content = true;
             }
         }
@@ -238,7 +244,7 @@ impl arborist::ExternalScanner for Scanner {
                     first_comment_indent_length = i32::from(indent_length);
                 }
                 while l.lookahead != 0 && l.lookahead != b'\n' as i32 {
-                    l.advance(true);
+                    advance_in(l, &COMMENT_RUN, true);
                 }
                 l.advance(true);
                 indent_length = 0;

@@ -69,3 +69,42 @@ pub fn set_contains_ascii(ascii: &[bool; 128], ranges: &[(i32, i32)], lookahead:
         set_contains(ranges, lookahead)
     }
 }
+
+/// An `advance_run` set for a scanner: every ASCII character but NUL and those in `stop`.
+pub(crate) const fn ascii_except(stop: &[u8]) -> [bool; 256] {
+    let mut set = [false; 256];
+    let mut c = 1;
+    while c < 128 {
+        set[c] = true;
+        c += 1;
+    }
+    let mut i = 0;
+    while i < stop.len() {
+        set[stop[i] as usize] = false;
+        i += 1;
+    }
+    set
+}
+
+/// Consumes `lookahead` and, when it is in `set`, the run of `set` characters after it: what
+/// one `advance` per character does.
+#[inline]
+pub(crate) fn advance_in(l: &mut arborist::Lexer<'_>, set: &'static [bool; 256], skip: bool) {
+    if set.get(l.lookahead as usize) == Some(&true) {
+        l.advance_run(set, skip);
+    } else {
+        l.advance(skip);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn ascii_except() {
+        let set = super::ascii_except(b"*/");
+        for (c, &inside) in set.iter().enumerate() {
+            let want = (1..128).contains(&c) && c != usize::from(b'*') && c != usize::from(b'/');
+            assert_eq!(inside, want, "{c}");
+        }
+    }
+}
