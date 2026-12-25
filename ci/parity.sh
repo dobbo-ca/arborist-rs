@@ -29,6 +29,8 @@ run() {
 for d in $($go list); do
     # gositter v0.2.0 has scala v0.26.0; arborist has v0.26.15, checked by the py-oracle stage.
     [ "$d" = scala ] && { echo "parity: skipped $d (newer than gositter v0.2.0)"; continue; }
+    # gositter v0.2.0 does not have these grammars; the py-oracle stage checks their trees.
+    case " powershell sql swift " in *" $d "*) echo "parity: skipped $d (not in gositter)"; continue ;; esac
     case "$have" in
     *" $d "*) ;;
     *) echo "parity: skipped $d (no Rust grammar yet)"; continue ;;

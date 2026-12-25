@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use arborist::Language;
 
 /// The directories under `testdata/regress`, as gositter `regress_test.go:39-61`.
-pub const DIRS: [&str; 22] = [
+pub const DIRS: [&str; 24] = [
     "bash",
     "c",
     "cpp",
@@ -21,10 +21,12 @@ pub const DIRS: [&str; 22] = [
     "kotlin",
     "lua",
     "php",
+    "powershell",
     "python",
     "ruby",
     "rust",
     "scala",
+    "sql",
     "swift",
     "tsx",
     "typescript",
@@ -49,10 +51,12 @@ pub fn language(dir: &str) -> Option<&'static Language> {
         "kotlin" => Some(arborist_grammars::kotlin::language()),
         "lua" => Some(arborist_grammars::lua::language()),
         "php" => Some(arborist_grammars::php::language()),
+        "powershell" => Some(arborist_grammars::powershell::language()),
         "python" => Some(arborist_grammars::python::language()),
         "ruby" => Some(arborist_grammars::ruby::language()),
         "rust" => Some(arborist_grammars::rust::language()),
         "scala" => Some(arborist_grammars::scala::language()),
+        "sql" => Some(arborist_grammars::sql::language()),
         "swift" => Some(arborist_grammars::swift::language()),
         "tsx" => Some(arborist_grammars::tsx::language()),
         "typescript" => Some(arborist_grammars::typescript::language()),

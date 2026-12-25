@@ -41,9 +41,9 @@ RUN set -e; grep -v '^#' /gen/grammars.lock | while read -r pkg module version d
         *)  curl -fsSL --retry 3 "https://proxy.golang.org/$module/@v/$version.zip" -o /gen/m.zip; \
             unzip -q -o /gen/m.zip "$module@$version/$dir/parser.c" -d /parsers;; \
         esac; \
-    done; rm -f /gen/m.zip; test "$(find /parsers -name parser.c | wc -l)" -eq 22
+    done; rm -f /gen/m.zip; test "$(find /parsers -name parser.c | wc -l)" -eq 24
 
-# gengrammar over all 22 grammars. Its own target dir and no cache mount: the build is small, and a
+# gengrammar over all 24 grammars. Its own target dir and no cache mount: the build is small, and a
 # fresh build cannot reuse a stale binary from the shared target cache.
 FROM src AS gen
 COPY --from=gen-src /parsers /parsers
@@ -69,7 +69,7 @@ RUN set -e; bad=0; n=0; for d in go json python; do \
         for f in /regress/$d/*.dump.gz; do n=$((n+1)); b=$(basename "$f" .gz); \
             gunzip -c "$f" | cmp -s - "/py-check/$d/$b" || { echo "py-oracle: differs from the C golden: $d/$b"; bad=$((bad+1)); }; \
         done; done; echo "py-oracle: $((n-bad)) of $n C goldens equal"; test "$bad" = 0
-RUN set -e; for d in scala swift; do python -I /py/tsdump.py $d /regress/$d /py-out/$d; done
+RUN set -e; for d in powershell scala sql swift; do python -I /py/tsdump.py $d /regress/$d /py-out/$d; done
 
 # The generated files only, for `outputs: type=local` (.github/workflows/gen.yml).
 FROM scratch AS gen-out
@@ -147,7 +147,7 @@ FROM src AS ci
 COPY --from=gen-check /ok /tmp/gen-ok
 # The committed scala and swift goldens are the C runtime's dumps (py-oracle).
 COPY --from=py-oracle /py-out /py-out
-RUN set -e; bad=0; for d in scala swift; do \
+RUN set -e; bad=0; for d in powershell scala sql swift; do \
         for f in /py-out/$d/*.dump; do cmp -s "$f" "testdata/regress/$d/$(basename "$f")" || { echo "py-oracle: stale or missing golden: $d/$(basename "$f")"; bad=1; }; done; \
         for f in testdata/regress/$d/*.dump; do test -f "/py-out/$d/$(basename "$f")" || { echo "py-oracle: no input for golden: $f"; bad=1; }; done; \
     done; test "$bad" = 0
@@ -188,7 +188,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 FROM go-oracle AS go-run
 COPY testdata/regress /regress
 RUN set -e; for d in $(/out/gsdump list); do /out/gsdump dump $d /regress/$d /go-c/$d; done; \
-    n=0; bad=0; for f in $(find /regress -name '*.dump.gz' ! -path '/regress/scala/*' ! -path '/regress/swift/*' | sort); do r=${f#/regress/}; n=$((n+1)); \
+    n=0; bad=0; for f in $(find /regress -name '*.dump.gz' ! -path '/regress/powershell/*' ! -path '/regress/scala/*' ! -path '/regress/sql/*' ! -path '/regress/swift/*' | sort); do r=${f#/regress/}; n=$((n+1)); \
         gunzip -c "$f" | cmp -s - "/go-c/${r%.gz}" || { echo "go-run: Go differs from C: $r"; bad=$((bad+1)); }; done; \
     echo "go-run: $((n-bad)) of $n goldens equal"; test "$bad" = 0 && test "$n" = 1289
 RUN set -e; /out/gsdump gen /regress /extra; for d in $(ls /extra); do mkdir -p /extra10/$d; \
