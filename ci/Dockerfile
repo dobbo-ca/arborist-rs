@@ -51,10 +51,10 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
     CARGO_TARGET_DIR=/gen-target cargo build --locked --release -p gengrammar \
     && /gen-target/release/gengrammar --lock grammars/grammars.lock --src /parsers --out /out
 
-# The C runtime through py-tree-sitter (parity/py/tsdump.py), for scala and swift: gositter v0.2.0
-# has scala v0.26.0 and no swift, so the Go oracles cannot check them. First the tool must equal the
+# The C runtime through py-tree-sitter (parity/py/tsdump.py), for powershell, scala, sql and swift:
+# gositter v0.2.0 has scala v0.26.0 and not the other three, so the Go oracles cannot check them. First the tool must equal the
 # C goldens of go, json and python (the same grammar versions), which proves the dump format; then
-# it dumps the scala and swift inputs. Those dumps are the scala and swift goldens: `ci` checks the
+# it dumps the inputs of the four. Those dumps are their goldens: `ci` checks the
 # committed ones against them, and the gen job uploads them (gen-out regress/).
 FROM python:3.12-slim-bookworm AS py-oracle
 # The "C" locale, as the C goldens (go-tree-sitter never calls setlocale): Python sets LC_CTYPE from
@@ -131,7 +131,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 # gen stage built (its own target dir, no shared cache).
 FROM gen AS grammar-parity
 COPY --from=grammar-oracle /oracle-out /oracle-out
-# gositter v0.2.0 has scala v0.26.0 and no swift, so those two are not in the oracle (the py-oracle
+# gositter v0.2.0 has scala v0.26.0 and no powershell, sql or swift, so those four are not in the oracle (the py-oracle
 # stage checks their trees against the C runtime instead).
 RUN /gen-target/release/gengrammar --lock grammars/grammars.lock --src /parsers --oracle /oracle-out \
     bash c cpp csharp golang hcl java javascript json julia kotlin lua php python ruby rust tsx typescript verilog zig
@@ -145,7 +145,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
 FROM src AS ci
 # The regeneration diff (gen-check) is part of `test`.
 COPY --from=gen-check /ok /tmp/gen-ok
-# The committed scala and swift goldens are the C runtime's dumps (py-oracle).
+# The committed powershell, scala, sql and swift goldens are the C runtime's dumps (py-oracle).
 COPY --from=py-oracle /py-out /py-out
 RUN set -e; bad=0; for d in powershell scala sql swift; do \
         for f in /py-out/$d/*.dump; do cmp -s "$f" "testdata/regress/$d/$(basename "$f")" || { echo "py-oracle: stale or missing golden: $d/$(basename "$f")"; bad=1; }; done; \
@@ -182,7 +182,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     go vet ./cmd/gsdump && go build -o /out/gsdump ./cmd/gsdump
 
 # The Go oracle must equal the C goldens first: a red here is an oracle problem, not a port bug.
-# scala and swift goldens are the py-oracle's (gositter v0.2.0 has scala v0.26.0 and no swift).
+# powershell, scala, sql and swift goldens are the py-oracle's.
 # Then the mutants of every regress input (gsdump gen, seed 1), and every 10th of them for
 # parity-arm64.
 FROM go-oracle AS go-run

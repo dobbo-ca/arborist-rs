@@ -3,8 +3,8 @@
 The oracles are gositter v0.2.0 (7a27b30), a pure-Go port of the tree-sitter v0.25.0 runtime, and the
 C runtime through it:
 
-1. **The C goldens.** `testdata/regress/<dir>/` holds 1,455 cases in 22 grammars: a source file and
-   `<file>.dump.gz`, the dump the C runtime gave for it (gositter `oracle dump-c`; scala and swift: the `py-oracle` stage below). The others are copied from
+1. **The C goldens.** `testdata/regress/<dir>/` holds 1,485 cases in 24 grammars: a source file and
+   `<file>.dump.gz`, the dump the C runtime gave for it (gositter `oracle dump-c`; powershell, scala, sql and swift: the `py-oracle` stage below). The others are copied from
    gositter `testdata/regress` and committed gzipped; CI unzips them before the tests run, so arborist-rs
    needs no gzip code. The dump format is gositter's `internal/treedump`, ported in `treedump/`.
 2. **The Go dump tool** (plan Task 12): a pure-Go `gsdump`, built with `CGO_ENABLED=0` inside a copy of the
@@ -22,7 +22,7 @@ C runtime through it:
 | `go-oracle` | builds the Go `gsdump` as `cmd/gsdump` in a copy of the gositter v0.2.0 module (`CGO_ENABLED=0`; module checked against `parity/go/go.sum`) |
 | `go-run` | the Go dumps of the 1,289 regress inputs must equal the C goldens; then `gsdump gen` writes 16 mutants of each input (8 truncations, 4 line deletions, 2 line swaps, a stray `(` and `{`; seed 1) |
 | `parity` | `ci/parity.sh`, both tools on amd64: trees of the regress inputs and all mutants, LOG lines (inputs up to 16 KiB), stall counts (up to 8 KiB), quoted kind names; `diff -r` per dir |
-| `py-oracle` | `parity/py/tsdump.py`, the treedump format over py-tree-sitter (the C runtime, with the wheels in `parity/py/requirements.txt`, "C" locale): it must equal the C goldens of go, json and python; then its scala (v0.26.15) and swift (0.7.4) dumps are the goldens of those dirs, which `ci` checks against the committed ones and the gen job uploads (`regress/`). gositter v0.2.0 has scala v0.26.0 and no swift, so `go-run`, `parity`, the table oracle and the lex oracle skip both |
+| `py-oracle` | `parity/py/tsdump.py`, the treedump format over py-tree-sitter (the C runtime, with the wheels in `parity/py/requirements.txt`, "C" locale): it must equal the C goldens of go, json and python; then its powershell (0.26.4), scala (v0.26.15), sql (0.3.11) and swift (0.7.4) dumps are the goldens of those dirs, which `ci` checks against the committed ones and the gen job uploads (`regress/`). gositter v0.2.0 has scala v0.26.0 and none of the other three, so `go-run`, `parity`, the table oracle and the lex oracle skip all four |
 | `parity-arm64` | `ci/parity.sh` on an arm64 runner, the aarch64 Rust tool and the arm64 Go tool, both native: trees of the regress inputs and every 10th mutant |
 
 `gsdump bench` and `parity/bench.sh` time both tools in the `bench` stage (`.github/workflows/bench.yml`, on
@@ -39,7 +39,7 @@ first difference in an `L` line inside an external scan points at the scanner.
 |---|---|---|---|---|
 | gositter root package `Test` funcs | 53 | 48 | 5 | 47 |
 | gositter `Example` / `Benchmark` / `Fuzz` | 3 | 2 | 0 | 2 |
-| C goldens (`testdata/regress`) | 1,455 | 1,455 | 0 | 1,455 (all 22 grammars) |
+| C goldens (`testdata/regress`) | 1,485 | 1,485 | 0 | 1,485 (all 24 grammars) |
 | gositter `cmd/gengrammar` and `grammars/internal/cchar` tests | 3 | 3 | 0 | 3 |
 | gositter `grammars/<g>/scanner_test.go` and `reset_test.go` (63 compiled, 0 compiled out) | 63 | 63 | 0 | 63 |
 
