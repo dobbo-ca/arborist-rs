@@ -1,8 +1,9 @@
 # CI image: Rust runs here, in BuildKit on the GitHub-hosted runner, so the toolchain is pinned.
 # Copied from dobbo-ca/deflate-rs ci/Dockerfile. Every tool is installed before `COPY . .`, so a
 # new commit does not install it again.
-FROM rust:1.99.1-bookworm AS toolchain
-RUN rustup component add rustfmt clippy
+# Docker Hub has no rust:1.101 image yet, so rustup installs the toolchain of rust-toolchain.toml.
+FROM rust:1.100.1-bookworm AS toolchain
+RUN rustup toolchain install 1.101.0 --profile minimal -c rustfmt,clippy && rustup default 1.101.0
 # The released cargo-deny binary, pinned by sha256: compiling it took 3 to 5 minutes.
 RUN set -e; v=0.18.9; a=$(uname -m); case $a in \
         x86_64) sum=491d04e4c05d7c92582e3d40ec94126c52472a546326a6d29473a5a4e73babd2;; \
@@ -211,7 +212,7 @@ RUN sh ci/parity.sh /out/gsdump gsdump-rs /extra full
 # Differences). The workflow takes only the binaries (fuzz-out) and runs them outside the build, so
 # a BuildKit cache hit cannot skip the fuzzing. The seeds are the regress sources, without the
 # goldens. Not from `toolchain`: fuzzing needs none of its tools.
-FROM rust:1.99.1-bookworm AS fuzz-tools
+FROM rust:1.100.1-bookworm AS fuzz-tools
 WORKDIR /src
 RUN rustup toolchain install nightly --profile minimal \
     && cargo install cargo-fuzz --locked --version 0.13.1
