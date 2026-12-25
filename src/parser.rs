@@ -35,8 +35,8 @@ const MAX_COST_DIFFERENCE: u32 = 18 * ERROR_COST_PER_SKIPPED_TREE;
 /// sizeof(debug_buffer)
 const DEBUG_BUFFER_SIZE: usize = SERIALIZATION_BUFFER_SIZE;
 
-/// The `work_per_byte` of `Limits::default()`, which `Parser::parse` uses: 14 times the most
-/// work per byte of any valid input the ignored test `work_census` measures (9, over the regress
+/// The `work_per_byte` of `Limits::default()`, which `Parser::parse` uses: 16 times the most
+/// work per byte of any valid input the ignored test `work_census` measures (8, over the regress
 /// corpus and the suite's large inputs).
 pub const DEFAULT_WORK_PER_BYTE: u32 = 128;
 

@@ -14,8 +14,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use arborist::{
-    KEPT_HEAP_CHUNKS, Language, LanguageTables, Limits, LogType, Node, Parser, Point,
-    SHRINK_CHILDREN, SHRINK_NODES, Tree,
+    DEFAULT_WORK_PER_BYTE, KEPT_HEAP_CHUNKS, Language, LanguageTables, Limits, LogType, Node,
+    Parser, Point, SHRINK_CHILDREN, SHRINK_NODES, Tree,
 };
 
 fn grammar(dir: &str) -> &'static Language {
@@ -565,6 +565,9 @@ fn fuzz_source(name: &str, skip: usize) -> Vec<u8> {
     data[skip..].to_vec()
 }
 
+/// A tsx source that error recovery retries without end, in tree-sitter v0.25.10 too.
+const TSX_LOOP: &[u8] = b"<>{1=<a:e:a]b 0}y`:{{w(n:nosx.tpe{{}}2:){x:u;`";
+
 /// Inputs that need more than one advance call per byte: (name, grammar, source). Error
 /// recovery retries the same bytes under many stack versions.
 fn hostile_inputs() -> [(&'static str, &'static str, Vec<u8>); 3] {
@@ -576,8 +579,7 @@ fn hostile_inputs() -> [(&'static str, &'static str, Vec<u8>); 3] {
 }
 
 // The work cap stops a parse after at most work_per_byte advance calls per byte, and the
-// stop leaves nothing behind. No input is known to reach so the
-// cap here is 1.
+// stop leaves nothing behind. These inputs finish under the default cap, so the cap here is 1.
 #[test]
 fn parse_stops_hostile() {
     common::run_on_big_stack(|| {
@@ -609,6 +611,24 @@ fn parse_stops_hostile() {
             );
         }
     });
+}
+
+// The default work cap stops an input that error recovery retries without end, and the parser
+// can be used again.
+#[test]
+fn parse_stops_loop() {
+    let (tsx, json) = (grammar("tsx"), grammar("json"));
+    let mut p = parser(tsx);
+    assert!(p.parse(TSX_LOOP).is_none(), "parsed, want a stop");
+    let cap = u64::from(DEFAULT_WORK_PER_BYTE) * (TSX_LOOP.len() as u64 + 1);
+    assert_eq!(p.last_work(), cap + 1, "advance calls before the stop");
+    let src = br#"{"a": [1, 2.5, true, null, "x"]}"#;
+    let want = sexp_of(&mut parser(json), src);
+    p.set_language(json).unwrap();
+    assert!(
+        sexp_of(&mut p, src) == want,
+        "tree differs on the stopped parser"
+    );
 }
 
 // The inputs that looped under tree-sitter 0.25.0 error recovery (the zig ones were fuzz
@@ -651,13 +671,12 @@ fn parse_with_cancel_set() {
     );
 }
 
-// A cancel flag set from another thread stops a parse that has no other limit. The lua
-// input takes over a second in release, far past the 50 ms before the cancel.
+// A cancel flag set from another thread stops a parse that has no other limit. The input is
+// the one `parse_stops_loop` shows to loop through advance calls.
 #[test]
 fn parse_with_cancel_thread() {
     common::run_on_big_stack(|| {
-        let src = "for x = (".repeat(8000);
-        let mut p = parser(grammar("lua"));
+        let mut p = parser(grammar("tsx"));
         let cancel = AtomicBool::new(false);
         let limits = Limits {
             cancel: Some(&cancel),
@@ -668,7 +687,7 @@ fn parse_with_cancel_thread() {
                 std::thread::sleep(Duration::from_millis(50));
                 cancel.store(true, Ordering::Relaxed);
             });
-            assert!(p.parse_with(src.as_bytes(), &limits).is_none(), "parsed");
+            assert!(p.parse_with(TSX_LOOP, &limits).is_none(), "parsed");
         });
     });
 }

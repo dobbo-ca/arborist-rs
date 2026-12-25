@@ -33,4 +33,4 @@ merged. One dated entry per change: what changed and why.
   limit alone does not bound the total, because progress resets it.
 - Decided in review, after fuzz timeouts in the scheduled fuzz runs.
 - Later (issue #83): with the error recovery of tree-sitter v0.25.10 those inputs parse. The limits
-  stay; no input is known to reach the default cap.
+  stay: v0.25.10 still loops on some inputs (`TSX_LOOP` in `tests/parser.rs`).
