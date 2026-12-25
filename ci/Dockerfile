@@ -217,9 +217,15 @@ RUN rustup toolchain install nightly --profile minimal \
     && cargo install cargo-fuzz --locked --version 0.13.1
 
 FROM fuzz-tools AS fuzz
+# cargo-fuzz sets -Ccodegen-units=1 in RUSTFLAGS (more would stop inlining between crates), so the
+# grammar tables crate compiled on one core and was most of the build. This rustc wrapper gives that
+# one crate more units (the last flag wins); the runtime keeps 1. Replaying the corpus took the same
+# time either way. `--codegen-units` or RUSTFLAGS would split the runtime too.
+RUN printf '#!/bin/sh\ncase " $* " in *" --crate-name arborist_grammars "*) exec "$@" -Ccodegen-units=256;; esac\nexec "$@"\n' > /usr/local/bin/rustc-fuzz \
+    && chmod +x /usr/local/bin/rustc-fuzz
 COPY . .
 RUN find testdata/regress -name '*.dump.gz' -delete
-RUN cargo +nightly fuzz build
+RUN RUSTC_WRAPPER=rustc-fuzz cargo +nightly fuzz build
 
 # The three target binaries, for `outputs: type=local` (.github/workflows/fuzz.yml).
 FROM scratch AS fuzz-out
