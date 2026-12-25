@@ -1,6 +1,6 @@
-//! The regress corpus: 1,455 cases with the C runtime's dump of each (gositter
+//! The regress corpus: 1,485 cases with the C runtime's dump of each (gositter
 //! `regress_test.go`, plus swift): the corpus that CI unzips, and the replay of each case
-//! against its dump for all 22 grammars. The scala and swift dumps are from the py-oracle stage
+//! against its dump for all 24 grammars. The powershell, scala, sql and swift dumps are from the py-oracle stage
 //! of ci/Dockerfile (the C runtime through py-tree-sitter).
 
 mod common;
@@ -10,8 +10,8 @@ use std::path::PathBuf;
 
 use arborist::{FieldId, Language, Node, Parser, SummaryCheck, TreeCursor};
 
-/// Cases per directory, from gositter v0.2.0 `testdata/regress`; swift is ours, and hcl and kotlin keep a subset.
-const CASES: [(&str, usize); 22] = [
+/// Cases per directory, from gositter v0.2.0 `testdata/regress`; powershell, sql and swift are ours, and hcl and kotlin keep a subset.
+const CASES: [(&str, usize); 24] = [
     ("bash", 65),
     ("c", 50),
     ("cpp", 85),
@@ -25,10 +25,12 @@ const CASES: [(&str, usize); 22] = [
     ("kotlin", 73),
     ("lua", 80),
     ("php", 66),
+    ("powershell", 13),
     ("python", 63),
     ("ruby", 70),
     ("rust", 85),
     ("scala", 78),
+    ("sql", 17),
     ("swift", 88),
     ("tsx", 78),
     ("typescript", 65),
@@ -60,7 +62,7 @@ fn corpus_is_complete_and_unzipped() {
         }
         total += goldens.len();
     }
-    assert_eq!(total, 1455);
+    assert_eq!(total, 1485);
     assert_eq!(CASES.len(), common::DIRS.len());
 }
 
@@ -193,10 +195,12 @@ regress_wired! {
     regress_kotlin => "kotlin",
     regress_lua => "lua",
     regress_php => "php",
+    regress_powershell => "powershell",
     regress_python => "python",
     regress_ruby => "ruby",
     regress_rust => "rust",
     regress_scala => "scala",
+    regress_sql => "sql",
     regress_swift => "swift",
     regress_tsx => "tsx",
     regress_typescript => "typescript",

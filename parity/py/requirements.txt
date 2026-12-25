@@ -4,6 +4,8 @@
 tree-sitter==0.25.2 --hash=sha256:b43a9e4c89d4d0839de27cd4d6902d33396de700e9ff4c5ab7631f277a85ead9
 tree-sitter-scala==0.26.15 --hash=sha256:ec8abf2870550c1358a40aa5e7b31eca3e86fed378790dd5871be0606b06083f
 tree-sitter-swift==0.7.4 --hash=sha256:d11d15a479d7d3b14c7fc526b4daab107995feca5752936fec5c60cc7fa6fe4d
+tree-sitter-powershell==0.26.4 --hash=sha256:56508e4ac7aad1e3b26f2ef96b8d2b60b149c4efa0c23742e91e809a11db73ee
+tree-sitter-sql==0.3.11 --hash=sha256:5128b12f71ac0f5ebcc607f67a62cdc56a187c1a5ba7553feeb9c5f6f9bc3c72
 tree-sitter-go==0.25.0 --hash=sha256:04b3b3cb4aff18e74e28d49b716c6f24cb71ddfdd66768987e26e4d0fa812f74
 tree-sitter-json==0.24.8 --hash=sha256:85cca779872f7278f3a74eb38533d34b9c4de4fd548615e3361fa64fe350ad0a
 tree-sitter-python==0.25.0 --hash=sha256:86f118e5eecad616ecdb81d171a36dde9bef5a0b21ed71ea9c3e390813c3baf5

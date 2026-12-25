@@ -19,8 +19,10 @@ import tree_sitter as ts
 MODULES = {
     "go": "tree_sitter_go",
     "json": "tree_sitter_json",
+    "powershell": "tree_sitter_powershell",
     "python": "tree_sitter_python",
     "scala": "tree_sitter_scala",
+    "sql": "tree_sitter_sql",
     "swift": "tree_sitter_swift",
 }
 
