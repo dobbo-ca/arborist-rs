@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       max_total_time:
-        description: Seconds per target
+        description: Seconds per target, split over its shards
         default: '600'
   # /ci on a PR that changes the targets, the root manifest, the lockfile or a workflow (pr.yml):
   # 120 s per target
@@ -19,18 +19,21 @@ permissions:
 # One group per ref, as ci.yml.
 concurrency:
   group: ${{ inputs.ref && format('fuzz-call-{0}', github.run_id) || format('{0}-{1}', github.workflow, github.ref) }}
+env:
+  # Shards per target; the `shard` matrix below lists 0..SHARDS-1 (`merge` fails if it does not).
+  SHARDS: '4'
 jobs:
   # plan Task 13; the targets are in fuzz/fuzz_targets. Copied from dobbo-ca/deflate-rs fuzz.yml,
   # without the simd axis and the arm64 job.
-  fuzz:
+  # One job builds the three targets and fixes the input list of each (corpus, testdata/regress
+  # sources, testdata/fuzz). Each shard fuzzes for MAX_TOTAL_TIME / SHARDS, so a target gets the
+  # same CPU seconds in a quarter of the wall time. Loading the parse and budget inputs takes
+  # minutes, so every one is in one of their SHARDS shards; advance_run loads them in seconds, so
+  # each of its shards takes them all. A shard that starts from a part saves as "new" some inputs
+  # that the other parts already cover; nothing minimises the corpus.
+  build:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [parse, budget, advance_run]
-    timeout-minutes: 60
-    env:
-      MAX_TOTAL_TIME: ${{ inputs.max_total_time || (inputs.ref && '120') || '600' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { lfs: false, ref: '${{ inputs.ref }}', persist-credentials: false }
@@ -40,54 +43,138 @@ jobs:
           buildkitd-config-inline: |
             [registry."docker.io"]
               mirrors = ["mirror.gcr.io"]
+      # No type=gha cache: it held the whole build and saved only the tool install.
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: ci/Dockerfile
-          target: fuzz
-          load: true
+          target: fuzz-out
           push: false
-          tags: arborist-fuzz:local
-          cache-from: type=gha,scope=arborist-rs-fuzz
-          cache-to: ${{ !inputs.ref && 'type=gha,mode=max,scope=arborist-rs-fuzz' || '' }}
-      # The corpus is kept between runs: restored here, copied into the container, copied back
-      # out and saved, so a run goes on from where the last one stopped. One cache per target; the
-      # newest is restored.
+          outputs: type=local,dest=fuzz-bin
+          provenance: false
+      # The corpus is kept between runs: restored here, passed to the shards, their new inputs
+      # added and saved by `merge`, so a run goes on from where the last one stopped. One cache per
+      # target; the newest is restored.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: corpus
-          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
-          restore-keys: fuzz-corpus-${{ matrix.target }}-
-      # docker create + start, not a RUN layer: a BuildKit cache hit would skip the fuzzing.
-      # Seeds: the regress sources (testdata/regress/<dir>) and the past fuzz findings
-      # (testdata/fuzz); new inputs go to the first corpus dir.
-      - run: |
-          mkdir -p corpus/${{ matrix.target }}
-          docker create --name fuzz -e MAX_TOTAL_TIME -e TARGET=${{ matrix.target }} arborist-fuzz:local \
-            sh -c 'cargo +nightly fuzz run $TARGET fuzz/corpus/$TARGET testdata/regress/* testdata/fuzz -- -max_total_time=$MAX_TOTAL_TIME -timeout=20 -rss_limit_mb=2048'
-          docker cp corpus fuzz:/src/fuzz/
-          docker start -a fuzz
-      - if: failure()
-        run: docker cp fuzz:/src/fuzz/artifacts/${{ matrix.target }} ./crashers
+          key: fuzz-corpus-parse-${{ github.run_id }}
+          restore-keys: fuzz-corpus-parse-
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: corpus
+          key: fuzz-corpus-budget-${{ github.run_id }}
+          restore-keys: fuzz-corpus-budget-
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: corpus
+          key: fuzz-corpus-advance_run-${{ github.run_id }}
+          restore-keys: fuzz-corpus-advance_run-
+      - shell: bash
+        run: |
+          mkdir -p lists
+          for t in parse budget advance_run; do
+            mkdir -p "corpus/$t"
+            # -size +0: libFuzzer skips empty files and leaves them out of its count.
+            find "corpus/$t" testdata/regress testdata/fuzz -type f -size +0 ! -name '*.dump.gz' | LC_ALL=C sort > "lists/$t"
+            echo "$t: $(wc -l < "lists/$t") inputs"
+          done
+          tar -czf fuzz-run.tgz fuzz-bin corpus lists
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: fuzz-run
+          path: fuzz-run.tgz
+          retention-days: 1
+          overwrite: true
+
+  fuzz:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [parse, budget, advance_run]
+        shard: [0, 1, 2, 3]
+    timeout-minutes: 60
+    env:
+      TARGET: ${{ matrix.target }}
+      SHARD: ${{ matrix.shard }}
+      MAX_TOTAL_TIME: ${{ inputs.max_total_time || (inputs.ref && '120') || '600' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { lfs: false, ref: '${{ inputs.ref }}', persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: fuzz-run }
+      # docker run, so the PR's code does not run on the runner itself. New inputs go to the first
+      # corpus dir. A shard that did not load every input of its list fails.
+      - shell: bash
+        run: |
+          tar -xzf fuzz-run.tgz
+          mkdir -p work/in work/new work/crashers
+          n=$SHARDS s=$SHARD
+          if [ "$TARGET" = advance_run ]; then n=1 s=0; fi
+          awk -v n="$n" -v s="$s" 'NR % n == s' "lists/$TARGET" > "work/list-$SHARD"
+          i=0; while IFS= read -r f; do i=$((i+1)); cp "$f" "work/in/$i"; done < "work/list-$SHARD"
+          docker run --rm --network none -e ASAN_OPTIONS=detect_odr_violation=0 \
+            -v "$PWD/fuzz-bin:/fuzz:ro" -v "$PWD/work:/work" \
+            mirror.gcr.io/library/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c \
+            "/fuzz/$TARGET" /work/new /work/in -artifact_prefix=/work/crashers/ \
+            -max_total_time=$(((MAX_TOTAL_TIME + SHARDS - 1) / SHARDS)) -timeout=20 -rss_limit_mb=2048 2>&1 | tee log
+          grep -q "seed corpus: files: $(wc -l < "work/list-$SHARD") " log
       - if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: crashers-${{ matrix.target }}
-          path: crashers
+          name: crashers-${{ matrix.target }}-${{ matrix.shard }}
+          path: work/crashers
+          overwrite: true
       - if: always()
-        run: docker cp fuzz:/src/fuzz/corpus/${{ matrix.target }}/. corpus/${{ matrix.target }}/ || true
+        run: tar -czf "shard-$SHARD.tgz" -C work "list-$SHARD" new
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: fuzz-shard-${{ matrix.target }}-${{ matrix.shard }}
+          path: shard-${{ matrix.shard }}.tgz
+          retention-days: 1
+          overwrite: true
+
+  # Adds the shards' new inputs to the corpus, saves it, and checks that the shards together had
+  # every input of the list.
+  merge:
+    needs: [build, fuzz]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [parse, budget, advance_run]
+    timeout-minutes: 10
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: fuzz-run }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: 'fuzz-shard-${{ matrix.target }}-*', path: shards, merge-multiple: true }
+      - shell: bash
+        run: |
+          tar -xzf fuzz-run.tgz "corpus/$TARGET" "lists/$TARGET"
+          mkdir -p shards/out
+          for f in shards/shard-*.tgz; do tar -xzf "$f" -C shards/out; done
+          find shards/out/new -type f -exec cp -t "corpus/$TARGET" {} +
       # Not from /ci: it runs on the default branch, so PR code would write the nightly corpus.
-      - if: always() && !inputs.ref
+      - if: ${{ !inputs.ref }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: corpus
           key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+      - shell: bash
+        run: cat shards/out/list-* | LC_ALL=C sort -u | diff - "lists/$TARGET"
 
   # A failed, cancelled or timed-out scheduled run opens one issue, "Scheduled <workflow> run
   # failed" (label scheduled-failure), or adds a comment to it while it is open. A green run or
   # a manual run does nothing.
   alert:
-    needs: [fuzz]
+    needs: [build, fuzz, merge]
     if: always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     permissions:
