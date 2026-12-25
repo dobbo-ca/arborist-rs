@@ -62,7 +62,7 @@ fn corpus_is_complete_and_unzipped() {
         }
         total += goldens.len();
     }
-    assert_eq!(total, 1455);
+    assert_eq!(total, 1485);
     assert_eq!(CASES.len(), common::DIRS.len());
 }
 
