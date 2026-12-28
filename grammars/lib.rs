@@ -10,6 +10,7 @@ extern crate self as arborist_grammars;
 pub mod cchar;
 mod cctype;
 pub mod lex;
+mod ocaml_scanner;
 
 #[rustfmt::skip]
 pub mod bash;
