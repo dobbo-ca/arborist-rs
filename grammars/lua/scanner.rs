@@ -168,11 +168,7 @@ impl arborist::ExternalScanner for Scanner {
             return true;
         }
 
-        if valid(Tok::BlockCommentStart) && self.scan_comment_start(l) {
-            return true;
-        }
-
-        false
+        valid(Tok::BlockCommentStart) && self.scan_comment_start(l)
     }
 
     fn serialize(&self, buf: &mut [u8; arborist::SERIALIZATION_BUFFER_SIZE]) -> usize {

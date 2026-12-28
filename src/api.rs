@@ -189,15 +189,24 @@ macro_rules! view {
 
 view!(
     /// u16 elements.
-    U16s, u16, 2, |b| u16::from_le_bytes([b[0], b[1]])
+    U16s,
+    u16,
+    2,
+    |b| u16::from_le_bytes([b[0], b[1]])
 );
 view!(
     /// u32 elements.
-    U32s, u32, 4, |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])
+    U32s,
+    u32,
+    4,
+    |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])
 );
 view!(
     /// bool elements, one byte each, 0 or 1.
-    Bools, bool, 1, |b| match b[0] {
+    Bools,
+    bool,
+    1,
+    |b| match b[0] {
         0 => false,
         1 => true,
         v => panic!("arborist: bool table byte {v}"),
@@ -206,7 +215,10 @@ view!(
 view!(
     /// ParseAction elements: action_type, child_count, symbol, dynamic_precedence,
     /// production_id.
-    ParseActions, ParseAction, 8, |b| ParseAction {
+    ParseActions,
+    ParseAction,
+    8,
+    |b| ParseAction {
         action_type: b[0],
         child_count: b[1],
         symbol: u16::from_le_bytes([b[2], b[3]]),
@@ -216,7 +228,10 @@ view!(
 );
 view!(
     /// LexMode elements: lex_state, external_lex_state, reserved_word_set_id.
-    LexModes, LexMode, 6, |b| LexMode {
+    LexModes,
+    LexMode,
+    6,
+    |b| LexMode {
         lex_state: u16::from_le_bytes([b[0], b[1]]),
         external_lex_state: u16::from_le_bytes([b[2], b[3]]),
         reserved_word_set_id: u16::from_le_bytes([b[4], b[5]]),
@@ -224,7 +239,10 @@ view!(
 );
 view!(
     /// SymbolMetadata elements: bit 0 visible, bit 1 named, bit 2 supertype.
-    SymbolMetadatas, SymbolMetadata, 1, |b| SymbolMetadata {
+    SymbolMetadatas,
+    SymbolMetadata,
+    1,
+    |b| SymbolMetadata {
         visible: b[0] & 1 != 0,
         named: b[0] & 2 != 0,
         supertype: b[0] & 4 != 0,
@@ -232,14 +250,20 @@ view!(
 );
 view!(
     /// MapSlice elements: index, length.
-    MapSlices, MapSlice, 4, |b| MapSlice {
+    MapSlices,
+    MapSlice,
+    4,
+    |b| MapSlice {
         index: u16::from_le_bytes([b[0], b[1]]),
         length: u16::from_le_bytes([b[2], b[3]]),
     }
 );
 view!(
     /// FieldMapEntry elements: field_id (u16), child_index (u8), inherited (u8).
-    FieldMapEntries, FieldMapEntry, 4, |b| FieldMapEntry {
+    FieldMapEntries,
+    FieldMapEntry,
+    4,
+    |b| FieldMapEntry {
         field_id: u16::from_le_bytes([b[0], b[1]]),
         child_index: b[2],
         inherited: b[3] != 0,
