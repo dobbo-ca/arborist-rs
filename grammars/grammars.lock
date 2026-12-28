@@ -2,11 +2,14 @@
 # Copied from gositter v0.2.0 grammars/grammars.lock. Regenerate with the `gen` job of .github/workflows/gen.yml.
 # A module pypi.org/<name> is the PyPI sdist <name>-<version>.tar.gz, as graphifyy installs it
 # (swift: the git tags ship an older ABI 14 parser.c with other symbol numbers; sql: the git
-# repository does not commit parser.c).
+# repository does not commit parser.c; elixir: the same source as the wheel; erlang: graphifyy loads
+# it from tree-sitter-language-pack 0.11.0, which builds WhatsApp/tree-sitter-erlang a260cb65).
 bash github.com/tree-sitter/tree-sitter-bash v0.25.1 src 5ad30bb1a260c76df5397490b8bd97e272e62ed9c99be36fa53da959d7667e7f
 c github.com/tree-sitter/tree-sitter-c v0.24.2 src f2883ff9b21f4a5bd5553c1b10366c418947d17a7bc6bf256124a7542f079dd2
 cpp github.com/tree-sitter/tree-sitter-cpp v0.23.4 src 2a35a43b4af6c9f7b69624ac00c2c50808912591450dc79c05dea03ac1bae814
 csharp github.com/tree-sitter/tree-sitter-c-sharp v0.23.5 src 0a2651e49de7c7237c535c41a132a7ec0424da79d12f197f1df3edd7d6ea4427
+elixir pypi.org/tree_sitter_elixir 0.3.5 src d1c2000b477e873e44e485f55809e3af7e2bfce83fa4d58cfa3a9f83660e7d79
+erlang pypi.org/tree_sitter_language_pack 0.11.0 parsers/erlang/src d7fb06efcbc0179528c47af1f3361d421c33dc56079ada3e8456a6fc1e4c58be
 golang github.com/tree-sitter/tree-sitter-go v0.25.0 src 3dbf6ed1238b5dfcf2be4d2f2d4cb27a14d34f34d7784eccccbfd532fd4a6d85
 hcl github.com/tree-sitter-grammars/tree-sitter-hcl v1.2.0 src 09ebb173def18078ed193fc933052f5942b39859eea27ff9301f721e96c7803a
 java github.com/tree-sitter/tree-sitter-java v0.23.5 src 4add5150cf4531eb5dd97f3343dcf65cd11704c84711348b328582b83424a0e4
