@@ -2,6 +2,7 @@
 //! deserialize ignores its input. `scan` is ported below.
 
 use crate::cctype::{iswalnum, iswalpha, iswdigit, iswspace};
+use crate::lex::{advance_in, ascii_except};
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Scanner;
@@ -20,6 +21,12 @@ const TOK_SET: usize = 9;
 const TOK_DOLLAR: usize = 10;
 
 const MAX_WORD_SIZE: usize = 16;
+
+// What multiline string content and a block comment body take without a look. A string without
+// its closing quotes or a comment without its end runs to the end of the file, over and over in
+// error recovery.
+static STRING_RUN: [bool; 256] = ascii_except(b"$\"");
+static COMMENT_RUN: [bool; 256] = ascii_except(b"*/");
 
 // The two word lists of the C compound literals. C pads them to 16 empty entries; a scanned word
 // is never empty when compared, so those never match.
@@ -418,7 +425,7 @@ impl arborist::ExternalScanner for Scanner {
                         did_advance = true;
                     }
                     _ => {
-                        lexer.advance(false);
+                        advance_in(lexer, &STRING_RUN, false);
                         did_advance = true;
                     }
                 }
@@ -529,7 +536,7 @@ impl arborist::ExternalScanner for Scanner {
                         }
                     }
                     _ => {
-                        lexer.advance(false);
+                        advance_in(lexer, &COMMENT_RUN, false);
                         after_star = false;
                     }
                 }
