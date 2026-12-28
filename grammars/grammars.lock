@@ -5,13 +5,17 @@
 # repository does not commit parser.c; elixir: the same source as the wheel; erlang: graphifyy loads
 # it from tree-sitter-language-pack 0.11.0, which builds WhatsApp/tree-sitter-erlang a260cb65; r: the
 # same pack, r-lib/tree-sitter-r 0e6ef774; objc: the same source as the wheel; ocaml: the sdist has
-# one parser.c per grammar, and graphifyy loads `ocaml` (.ml) and `interface` (.mli), not `type`).
+# one parser.c per grammar, and graphifyy loads `ocaml` (.ml) and `interface` (.mli), not `type`; commonlisp, dm,
+# fortran, solidity and vbnet (tree_sitter_vb_dotnet): the same source as the wheels).
 bash github.com/tree-sitter/tree-sitter-bash v0.25.1 src 5ad30bb1a260c76df5397490b8bd97e272e62ed9c99be36fa53da959d7667e7f
 c github.com/tree-sitter/tree-sitter-c v0.24.2 src f2883ff9b21f4a5bd5553c1b10366c418947d17a7bc6bf256124a7542f079dd2
+commonlisp pypi.org/tree_sitter_commonlisp 0.4.1 src 96f34705d1c5a2b0a281e40c2c35aff72859439a5ae91dc7eaccca3a660db130
 cpp github.com/tree-sitter/tree-sitter-cpp v0.23.4 src 2a35a43b4af6c9f7b69624ac00c2c50808912591450dc79c05dea03ac1bae814
 csharp github.com/tree-sitter/tree-sitter-c-sharp v0.23.5 src 0a2651e49de7c7237c535c41a132a7ec0424da79d12f197f1df3edd7d6ea4427
+dm pypi.org/tree_sitter_dm 0.25.4 src 20fdab745430a0b4be060b46f3966d7a39036ff390e4b4f54d3f227c49a7b9e5
 elixir pypi.org/tree_sitter_elixir 0.3.5 src d1c2000b477e873e44e485f55809e3af7e2bfce83fa4d58cfa3a9f83660e7d79
 erlang pypi.org/tree_sitter_language_pack 0.11.0 parsers/erlang/src d7fb06efcbc0179528c47af1f3361d421c33dc56079ada3e8456a6fc1e4c58be
+fortran pypi.org/tree_sitter_fortran 0.6.0 src 2379275cc5e7f0e34258e36b63f4b6ef45d67cb8d02a4d7a68204ece0c53a230
 golang github.com/tree-sitter/tree-sitter-go v0.25.0 src 3dbf6ed1238b5dfcf2be4d2f2d4cb27a14d34f34d7784eccccbfd532fd4a6d85
 hcl github.com/tree-sitter-grammars/tree-sitter-hcl v1.2.0 src 09ebb173def18078ed193fc933052f5942b39859eea27ff9301f721e96c7803a
 java github.com/tree-sitter/tree-sitter-java v0.23.5 src 4add5150cf4531eb5dd97f3343dcf65cd11704c84711348b328582b83424a0e4
@@ -30,9 +34,11 @@ r pypi.org/tree_sitter_language_pack 0.11.0 parsers/r/src 622165734714c6e81f70d9
 ruby github.com/tree-sitter/tree-sitter-ruby v0.23.1 src 4ce468358b6f4e25a35c8cf6bc0eaf60665bc22d602f8c939323c2347255cd15
 rust github.com/tree-sitter/tree-sitter-rust v0.24.2 src 9602518f9e57919910bf0e777e52f6bfc9325d4c182e998bdb4efd5682b76e4a
 scala github.com/tree-sitter/tree-sitter-scala v0.26.15 src 8333dbd5d38c94695c44604a06ec9563fd68ea406f00bd561d77eed9fcf3736c
+solidity pypi.org/tree_sitter_solidity 1.2.13 src e71971f6ddc0704e81f4af3f43ecc79793742bb5f1d256a5fdd718aa06d74acb
 sql pypi.org/tree_sitter_sql 0.3.11 src add99a0bddfd4d210fa60df11046a19eb0a4d3ebf5bcaa065c674b0c9220ef6e
 swift pypi.org/tree_sitter_swift 0.7.4 src 1d332e60ec28e6b398db36e06bf05414061dfbbd3e981b33ff1edfd5159e3e08
 tsx github.com/tree-sitter/tree-sitter-typescript v0.23.2 tsx/src 1902cb53fa7ff5179df89b2eea863165e84c8cc866226419dc26921d8c055885
 typescript github.com/tree-sitter/tree-sitter-typescript v0.23.2 typescript/src 74fe453edd70f4eae9af0a1050cbd7943d8971d59165b6aaebbaa0a0b716d1aa
+vbnet pypi.org/tree_sitter_vb_dotnet 0.3.0 src 500a1a0f01d0a4f7ee0bcab589c8af0f8ea0e74db22763e30667b7cad9d690c3
 verilog github.com/tree-sitter/tree-sitter-verilog v1.0.3 src fe014cd25643bea9e380cc358c126359574387f420d9a6e71c1699fc83bfb822
 zig github.com/tree-sitter-grammars/tree-sitter-zig v1.1.2 src 5449f98eb876939fcb12be76891ecb0c99b78be3bfe843e140d64c680b66ae63

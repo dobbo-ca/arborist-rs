@@ -4,8 +4,8 @@ The runtime follows tree-sitter v0.25.10, the C library in py-tree-sitter 0.25.2
 gositter v0.2.0 (7a27b30), a pure-Go port of the tree-sitter v0.25.0 runtime, patched to v0.25.10
 behaviour (below), and the C runtime:
 
-1. **The C goldens.** `testdata/regress/<dir>/` holds 1,565 cases in 30 grammars: a source file and
-   `<file>.dump.gz`, the dump the C runtime gave for it (gositter `oracle dump-c`; elixir, erlang, objc, ocaml, ocaml_interface, powershell, r, scala, sql and swift: the `py-oracle` stage below). The others are copied from
+1. **The C goldens.** `testdata/regress/<dir>/` holds 1,628 cases in 35 grammars: a source file and
+   `<file>.dump.gz`, the dump the C runtime gave for it (gositter `oracle dump-c`; commonlisp, dm, elixir, erlang, fortran, solidity, vbnet, objc, ocaml, ocaml_interface, powershell, r, scala, sql and swift: the `py-oracle` stage below). The others are copied from
    gositter `testdata/regress` and committed gzipped; CI unzips them before the tests run, so arborist-rs
    needs no gzip code. 11 goldens (c-sharp, julia, lua, ruby, tsx) differ from gositter's: tree-sitter
    v0.25.10 recovers from their errors in another way, and these are C 0.25.10 dumps. The dump format is gositter's `internal/treedump`, ported in `treedump/`.
@@ -31,7 +31,7 @@ wasm) or change nothing that can be seen.
 | `go-oracle` | builds the Go `gsdump` as `cmd/gsdump` in a copy of the gositter v0.2.0 module (`CGO_ENABLED=0`; module checked against `parity/go/go.sum`), with `parity/go/tree-sitter-0.25.10.patch` applied |
 | `go-run` | the Go dumps of the 1,289 regress inputs must equal the C goldens; then `gsdump gen` writes 16 mutants of each input (8 truncations, 4 line deletions, 2 line swaps, a stray `(` and `{`; seed 1) |
 | `parity` | `ci/parity.sh`, both tools on amd64: trees of the regress inputs and all mutants, LOG lines (inputs up to 16 KiB), stall counts (up to 8 KiB), quoted kind names; `diff -r` per dir |
-| `py-oracle` | `parity/py/tsdump.py`, the treedump format over py-tree-sitter (the C runtime, with the wheels in `parity/py/requirements.txt`, "C" locale): it must equal the C goldens of go, json and python; then its elixir (0.3.5), erlang and r (tree-sitter-language-pack 0.11.0), objc (3.0.2), ocaml and ocaml_interface (0.26.0), powershell (0.26.4), scala (v0.26.15), sql (0.3.11) and swift (0.7.4) dumps are the goldens of those dirs, which `ci` checks against the committed ones and the gen job uploads (`regress/`). gositter v0.2.0 has scala v0.26.0 and none of the others, so `go-run`, `parity`, the table oracle and the lex oracle skip all ten |
+| `py-oracle` | `parity/py/tsdump.py`, the treedump format over py-tree-sitter (the C runtime, with the wheels in `parity/py/requirements.txt`, "C" locale): it must equal the C goldens of go, json and python; then its elixir (0.3.5), erlang and r (tree-sitter-language-pack 0.11.0), objc (3.0.2), ocaml and ocaml_interface (0.26.0), powershell (0.26.4), scala (v0.26.15), sql (0.3.11) swift (0.7.4), commonlisp (0.4.1), dm (0.25.4), fortran (0.6.0), solidity (1.2.13) and vbnet (vb-dotnet 0.3.0) dumps are the goldens of those dirs, which `ci` checks against the committed ones and the gen job uploads (`regress/`). gositter v0.2.0 has scala v0.26.0 and none of the others, so `go-run`, `parity`, the table oracle and the lex oracle skip all fifteen |
 | `parity-arm64` | `ci/parity.sh` on an arm64 runner, the aarch64 Rust tool and the arm64 Go tool, both native: trees of the regress inputs and every 10th mutant |
 
 `gsdump bench` and `parity/bench.sh` time both tools in the `bench` stage (`.github/workflows/bench.yml`, on
@@ -48,7 +48,7 @@ first difference in an `L` line inside an external scan points at the scanner.
 |---|---|---|---|---|
 | gositter root package `Test` funcs | 53 | 48 | 5 | 47 |
 | gositter `Example` / `Benchmark` / `Fuzz` | 3 | 2 | 0 | 2 |
-| C goldens (`testdata/regress`) | 1,565 | 1,565 | 0 | 1,565 (all 30 grammars) |
+| C goldens (`testdata/regress`) | 1,628 | 1,628 | 0 | 1,628 (all 35 grammars) |
 | gositter `cmd/gengrammar` and `grammars/internal/cchar` tests | 3 | 3 | 0 | 3 |
 | gositter `grammars/<g>/scanner_test.go` and `reset_test.go` (63 compiled, 0 compiled out) | 63 | 63 | 0 | 63 |
 
@@ -69,6 +69,8 @@ it runs green in the `test` job.
 | swift | 88 | powershell | 13 | sql | 17 |
 | elixir | 13 | erlang | 15 | objc | 12 |
 | ocaml | 15 | ocaml_interface | 12 | r | 13 |
+| commonlisp | 11 | dm | 14 | fortran | 16 |
+| solidity | 11 | vbnet | 11 | | |
 
 `tests/regress.rs` `corpus_is_complete_and_unzipped` checks these counts.
 

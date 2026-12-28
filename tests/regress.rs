@@ -1,6 +1,6 @@
-//! The regress corpus: 1,565 cases with the C runtime's dump of each (gositter
+//! The regress corpus: 1,628 cases with the C runtime's dump of each (gositter
 //! `regress_test.go`, plus swift): the corpus that CI unzips, and the replay of each case
-//! against its dump for all 30 grammars. The elixir, erlang,
+//! against its dump for all 35 grammars. The commonlisp, dm, elixir, erlang, fortran, solidity, vbnet,
 //! objc, ocaml, ocaml_interface, powershell, r, scala, sql and swift dumps are from the py-oracle stage
 //! of ci/Dockerfile (the C runtime through py-tree-sitter).
 
@@ -11,14 +11,17 @@ use std::path::PathBuf;
 
 use arborist::{FieldId, Language, Node, Parser, SummaryCheck, TreeCursor};
 
-/// Cases per directory, from gositter v0.2.0 `testdata/regress`; elixir, erlang, objc, ocaml, ocaml_interface, powershell, r, sql and swift are ours, and hcl and kotlin keep a subset.
-const CASES: [(&str, usize); 30] = [
+/// Cases per directory, from gositter v0.2.0 `testdata/regress`; commonlisp, dm, elixir, erlang, fortran, objc, ocaml, ocaml_interface, powershell, r, solidity, sql, swift and vbnet are ours, and hcl and kotlin keep a subset.
+const CASES: [(&str, usize); 35] = [
     ("bash", 65),
     ("c", 50),
     ("cpp", 85),
     ("c-sharp", 73),
+    ("commonlisp", 11),
+    ("dm", 14),
     ("elixir", 13),
     ("erlang", 15),
+    ("fortran", 16),
     ("go", 51),
     ("hcl", 21),
     ("java", 53),
@@ -37,10 +40,12 @@ const CASES: [(&str, usize); 30] = [
     ("ruby", 70),
     ("rust", 85),
     ("scala", 78),
+    ("solidity", 11),
     ("sql", 17),
     ("swift", 88),
     ("tsx", 78),
     ("typescript", 65),
+    ("vbnet", 11),
     ("verilog", 61),
     ("zig", 47),
 ];
@@ -69,7 +74,7 @@ fn corpus_is_complete_and_unzipped() {
         }
         total += goldens.len();
     }
-    assert_eq!(total, 1565);
+    assert_eq!(total, 1628);
     assert_eq!(CASES.len(), common::DIRS.len());
 }
 
@@ -210,6 +215,11 @@ regress_wired! {
     regress_powershell => "powershell",
     regress_python => "python",
     regress_r => "r",
+    regress_vbnet => "vbnet",
+    regress_solidity => "solidity",
+    regress_fortran => "fortran",
+    regress_dm => "dm",
+    regress_commonlisp => "commonlisp",
     regress_ruby => "ruby",
     regress_rust => "rust",
     regress_scala => "scala",

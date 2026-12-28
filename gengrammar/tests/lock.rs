@@ -55,10 +55,13 @@ fn the_real_lock() {
         [
             "bash",
             "c",
+            "commonlisp",
             "cpp",
             "csharp",
+            "dm",
             "elixir",
             "erlang",
+            "fortran",
             "golang",
             "hcl",
             "java",
@@ -77,10 +80,12 @@ fn the_real_lock() {
             "ruby",
             "rust",
             "scala",
+            "solidity",
             "sql",
             "swift",
             "tsx",
             "typescript",
+            "vbnet",
             "verilog",
             "zig"
         ]
