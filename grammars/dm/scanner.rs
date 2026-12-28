@@ -372,9 +372,7 @@ impl ExternalScanner for Scanner {
                     return symbol(lexer, INDENT);
                 }
 
-                let next_tok_is_string_start = [b'"', b'\'', b'`', b'@', b'{']
-                    .iter()
-                    .any(|&b| at(lexer, b));
+                let next_tok_is_string_start = b"\"'`@{".iter().any(|&b| at(lexer, b));
 
                 if (valid_symbols[DEDENT]
                     || (!valid_symbols[NEWLINE]
@@ -427,8 +425,10 @@ impl ExternalScanner for Scanner {
             self.delimiters.extend_from_slice(delimiters);
             self.indents.extend(
                 indents
-                    .chunks_exact(2)
-                    .map(|b| u16::from_le_bytes([b[0], b[1]])),
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|&b| u16::from_le_bytes(b)),
             );
         }
     }
