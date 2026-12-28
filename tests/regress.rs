@@ -1,6 +1,7 @@
-//! The regress corpus: 1,513 cases with the C runtime's dump of each (gositter
+//! The regress corpus: 1,565 cases with the C runtime's dump of each (gositter
 //! `regress_test.go`, plus swift): the corpus that CI unzips, and the replay of each case
-//! against its dump for all 26 grammars. The elixir, erlang, powershell, scala, sql and swift dumps are from the py-oracle stage
+//! against its dump for all 30 grammars. The elixir, erlang,
+//! objc, ocaml, ocaml_interface, powershell, r, scala, sql and swift dumps are from the py-oracle stage
 //! of ci/Dockerfile (the C runtime through py-tree-sitter).
 
 mod common;
@@ -10,8 +11,8 @@ use std::path::PathBuf;
 
 use arborist::{FieldId, Language, Node, Parser, SummaryCheck, TreeCursor};
 
-/// Cases per directory, from gositter v0.2.0 `testdata/regress`; elixir, erlang, powershell, sql and swift are ours, and hcl and kotlin keep a subset.
-const CASES: [(&str, usize); 26] = [
+/// Cases per directory, from gositter v0.2.0 `testdata/regress`; elixir, erlang, objc, ocaml, ocaml_interface, powershell, r, sql and swift are ours, and hcl and kotlin keep a subset.
+const CASES: [(&str, usize); 30] = [
     ("bash", 65),
     ("c", 50),
     ("cpp", 85),
@@ -26,9 +27,13 @@ const CASES: [(&str, usize); 26] = [
     ("julia", 68),
     ("kotlin", 73),
     ("lua", 80),
+    ("objc", 12),
+    ("ocaml", 15),
+    ("ocaml_interface", 12),
     ("php", 66),
     ("powershell", 13),
     ("python", 63),
+    ("r", 13),
     ("ruby", 70),
     ("rust", 85),
     ("scala", 78),
@@ -64,7 +69,7 @@ fn corpus_is_complete_and_unzipped() {
         }
         total += goldens.len();
     }
-    assert_eq!(total, 1513);
+    assert_eq!(total, 1565);
     assert_eq!(CASES.len(), common::DIRS.len());
 }
 
@@ -196,11 +201,15 @@ regress_wired! {
     regress_json => "json",
     regress_kotlin => "kotlin",
     regress_lua => "lua",
+    regress_objc => "objc",
+    regress_ocaml => "ocaml",
+    regress_ocaml_interface => "ocaml_interface",
     regress_php => "php",
     regress_elixir => "elixir",
     regress_erlang => "erlang",
     regress_powershell => "powershell",
     regress_python => "python",
+    regress_r => "r",
     regress_ruby => "ruby",
     regress_rust => "rust",
     regress_scala => "scala",

@@ -1,6 +1,6 @@
 """The C-runtime oracle for the grammars gositter v0.2.0 does not have at the locked version
 (scala v0.26.15, swift 0.7.4,
-powershell 0.26.4, sql 0.3.11, elixir 0.3.5, erlang of tree-sitter-language-pack 0.11.0): the C runtime through py-tree-sitter, with the grammar wheels
+powershell 0.26.4, sql 0.3.11, elixir 0.3.5, erlang and r of tree-sitter-language-pack 0.11.0, objc 3.0.2, ocaml 0.26.0): the C runtime through py-tree-sitter, with the grammar wheels
 graphifyy installs. The dump format is `treedump/src/lib.rs` (gositter `internal/treedump`),
 line for line, so its output is compared byte for byte with the Rust `gsdump dump`.
 
@@ -17,14 +17,19 @@ import tree_sitter as ts
 
 # Regress dir -> grammar module. A grammar is listed only where it is checked against goldens
 # (json, python, go: this tool against the C goldens) or against the Rust tool (the others).
+# "module:function" where the function is not `language`.
 MODULES = {
     "elixir": "tree_sitter_elixir",
     # graphifyy loads erlang from the language pack.
     "erlang": "tree_sitter_language_pack.bindings.erlang",
     "go": "tree_sitter_go",
     "json": "tree_sitter_json",
+    "objc": "tree_sitter_objc",
+    "ocaml": "tree_sitter_ocaml:language_ocaml",
+    "ocaml_interface": "tree_sitter_ocaml:language_ocaml_interface",
     "powershell": "tree_sitter_powershell",
     "python": "tree_sitter_python",
+    "r": "tree_sitter_language_pack.bindings.r",
     "scala": "tree_sitter_scala",
     "sql": "tree_sitter_sql",
     "swift": "tree_sitter_swift",
@@ -236,8 +241,10 @@ def main():
         sys.exit("usage: tsdump.py <dir> <in> <out>")
     d, inp, out = sys.argv[1:]
     # fromlist: a dotted name gives the submodule, not its top package.
-    mod = __import__(MODULES[d], fromlist=["language"])
-    lang = ts.Language(mod.language())
+    name, _, function = MODULES[d].partition(":")
+    function = function or "language"
+    mod = __import__(name, fromlist=[function])
+    lang = ts.Language(getattr(mod, function)())
     parser = ts.Parser(lang)
     os.makedirs(out, exist_ok=True)
     names = sorted(

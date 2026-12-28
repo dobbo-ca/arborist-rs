@@ -3,7 +3,9 @@
 # A module pypi.org/<name> is the PyPI sdist <name>-<version>.tar.gz, as graphifyy installs it
 # (swift: the git tags ship an older ABI 14 parser.c with other symbol numbers; sql: the git
 # repository does not commit parser.c; elixir: the same source as the wheel; erlang: graphifyy loads
-# it from tree-sitter-language-pack 0.11.0, which builds WhatsApp/tree-sitter-erlang a260cb65).
+# it from tree-sitter-language-pack 0.11.0, which builds WhatsApp/tree-sitter-erlang a260cb65; r: the
+# same pack, r-lib/tree-sitter-r 0e6ef774; objc: the same source as the wheel; ocaml: the sdist has
+# one parser.c per grammar, and graphifyy loads `ocaml` (.ml) and `interface` (.mli), not `type`).
 bash github.com/tree-sitter/tree-sitter-bash v0.25.1 src 5ad30bb1a260c76df5397490b8bd97e272e62ed9c99be36fa53da959d7667e7f
 c github.com/tree-sitter/tree-sitter-c v0.24.2 src f2883ff9b21f4a5bd5553c1b10366c418947d17a7bc6bf256124a7542f079dd2
 cpp github.com/tree-sitter/tree-sitter-cpp v0.23.4 src 2a35a43b4af6c9f7b69624ac00c2c50808912591450dc79c05dea03ac1bae814
@@ -18,9 +20,13 @@ json github.com/tree-sitter/tree-sitter-json v0.24.8 src e8e1ff5df0d73e3b8257412
 julia github.com/tree-sitter/tree-sitter-julia v0.25.0 src 420e28372baae12a7de3009a0dca532b5e99a23c3df9e24c82aa46e9a4e29914
 kotlin github.com/tree-sitter-grammars/tree-sitter-kotlin v1.1.0 src 9ff65161845b9e9c9d62c12e9a4e4b8d8628bdc31c681ec7e6b4bd3bd6444cb3
 lua github.com/tree-sitter-grammars/tree-sitter-lua v0.5.0 src 933206d96a78f7785c13b2600182f1527dcd755c200b1271bb5bc4d8da4b17b3
+objc pypi.org/tree_sitter_objc 3.0.2 src 9a02110d10eb9e28ea507312f8639c16790cfb5760ce9aad757d564ea571ef8a
+ocaml pypi.org/tree_sitter_ocaml 0.26.0 grammars/ocaml/src f76cc46f96f9ed152354743539cc642dcb6a67343795dd9d548fc4d0b0ebce74
+ocaml_interface pypi.org/tree_sitter_ocaml 0.26.0 grammars/interface/src 62634bd351247bd2152eb15438f5bea3f0a1ccce4291f318aa86a79d29bf111e
 php github.com/tree-sitter/tree-sitter-php v0.24.2 php/src 59ad8e5e4fde3fe60687a488ab8420612840cc966b83739af1b3a4317ed27ec6
 powershell github.com/airbus-cert/tree-sitter-powershell v0.26.4 src aebad26dc47d9592fe394a905fd69ff884f6a12667280adb81966970e3adf924
 python github.com/tree-sitter/tree-sitter-python v0.25.0 src a895f10b3cf7b2608f3283b43cd5cfed70971c7ee4a0136abbaaccbc4a7a25e0
+r pypi.org/tree_sitter_language_pack 0.11.0 parsers/r/src 622165734714c6e81f70d99d522d78cf98915fdf2b1032f8bb33e775a0b971c0
 ruby github.com/tree-sitter/tree-sitter-ruby v0.23.1 src 4ce468358b6f4e25a35c8cf6bc0eaf60665bc22d602f8c939323c2347255cd15
 rust github.com/tree-sitter/tree-sitter-rust v0.24.2 src 9602518f9e57919910bf0e777e52f6bfc9325d4c182e998bdb4efd5682b76e4a
 scala github.com/tree-sitter/tree-sitter-scala v0.26.15 src 8333dbd5d38c94695c44604a06ec9563fd68ea406f00bd561d77eed9fcf3736c
