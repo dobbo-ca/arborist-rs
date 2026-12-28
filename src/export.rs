@@ -11,8 +11,8 @@ use crate::subtree::{
     TREE_STATE_NONE,
 };
 use crate::{
-    ExternalScanner, FieldId, Language, Lexer, Node, Parser, SYMBOL_ERROR, SYMBOL_ERROR_REPEAT,
-    StateId, Symbol,
+    ExternalScanner, FieldId, Language, Lexer, Node, Parser, SYMBOL_END, SYMBOL_ERROR,
+    SYMBOL_ERROR_REPEAT, StateId, Symbol,
 };
 
 impl Language {
@@ -170,7 +170,11 @@ pub(crate) fn summarize_children_ref(sp: &mut SubtreePool, s: Subtree, lang: &La
             Some(start) => lang.tables.alias_sequences.get(start + structural_index),
             None => 0,
         };
-        if alias_sequence.is_some() && alias != 0 && !sp.extra(child) {
+        if !sp.extra(child)
+            && sp.symbol(child) != SYMBOL_END
+            && alias_sequence.is_some()
+            && alias != 0
+        {
             kinds |= lang.kind_bit(alias);
             h.visible_descendant_count = h.visible_descendant_count.wrapping_add(1);
             h.visible_child_count = h.visible_child_count.wrapping_add(1);

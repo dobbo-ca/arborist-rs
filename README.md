@@ -2,7 +2,7 @@
 
 Formerly gositter-rs.
 
-A pure-Rust port of [gositter](https://github.com/dobbo-ca/gositter) v0.2.0 (7a27b30), which is a pure-Go port of the [tree-sitter](https://github.com/tree-sitter/tree-sitter) v0.25.0 runtime, with the 21 grammars gositter ships (scala at v0.26.15, newer than gositters v0.26.0) swift 0.7.4, powershell 0.26.4 and sql 0.3.11. The crate is `arborist`. It is the parser under [graphify-rs](https://github.com/dobbo-ca/graphify-rs).
+A pure-Rust port of [gositter](https://github.com/dobbo-ca/gositter) v0.2.0 (7a27b30), which is a pure-Go port of the [tree-sitter](https://github.com/tree-sitter/tree-sitter) v0.25.0 runtime, with the runtime changes up to tree-sitter v0.25.10 (the C library in py-tree-sitter 0.25.2 and graphifyy) and the 21 grammars gositter ships (scala at v0.26.15, newer than gositters v0.26.0) swift 0.7.4, powershell 0.26.4 and sql 0.3.11. The crate is `arborist`. It is the parser under [graphify-rs](https://github.com/dobbo-ca/graphify-rs).
 
 Status: P0 (CI skeleton).
 
@@ -17,7 +17,7 @@ A Cargo workspace.
 
 ## Parity
 
-Trees must be C-exact, as in gositter's CONTRACT.md: the 1,485 C-made goldens in `testdata/regress` and the gositter (Go) dump tool are the oracles. The powershell, scala, sql and swift goldens come from the C runtime through py-tree-sitter (`parity/py/tsdump.py`, the `py-oracle` stage), since gositter does not have these grammars at these versions.
+Trees must be C-exact, as in gositter's CONTRACT.md: the 1,485 C-made goldens in `testdata/regress` and the gositter (Go) dump tool, patched to the same runtime changes (`parity/go/tree-sitter-0.25.10.patch`), are the oracles. The powershell, scala, sql and swift goldens come from the C runtime through py-tree-sitter (`parity/py/tsdump.py`, the `py-oracle` stage), since gositter does not have these grammars at these versions.
 
 One difference, on purpose: the Kotlin scanner gives the zero-width class member separator before a
 `}` or a declaration keyword on the same line, so `class A { fun f() {} }` parses (the C scanner

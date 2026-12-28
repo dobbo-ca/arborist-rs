@@ -4,7 +4,7 @@ version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
-description = "Pure-Rust port of gositter v0.2.0, a pure-Go port of the tree-sitter v0.25.0 runtime, with 21 grammars."
+description = "Pure-Rust port of gositter v0.2.0, a pure-Go port of the tree-sitter v0.25.0 runtime, moved to v0.25.10 behaviour."
 publish = false
 
 [dependencies]

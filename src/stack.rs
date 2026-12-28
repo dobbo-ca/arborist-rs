@@ -819,6 +819,12 @@ impl Stack {
         self.heads.len() as u32
     }
 
+    /// ts_stack_halted_version_count
+    pub(crate) fn halted_version_count(&self) -> u32 {
+        let halted = |h: &&StackHead| h.status == STACK_STATUS_HALTED;
+        self.heads.iter().filter(halted).count() as u32
+    }
+
     /// ts_stack_state
     pub(crate) fn state(&self, version: StackVersion) -> StateId {
         self.nodes[self.heads[version as usize].node as usize].state

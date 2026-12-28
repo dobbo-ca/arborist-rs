@@ -1,5 +1,5 @@
 //! Pure-Rust port of [gositter](https://github.com/dobbo-ca/gositter) v0.2.0, itself a
-//! pure-Go port of the tree-sitter v0.25.0 runtime.
+//! pure-Go port of the tree-sitter v0.25.0 runtime, with the runtime changes up to v0.25.10.
 
 mod api;
 mod export;
