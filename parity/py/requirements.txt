@@ -1,6 +1,6 @@
 # The C runtime and the grammar wheels of the py-oracle stage (ci/Dockerfile), linux x86_64,
 # CPython 3.12. tree-sitter-scala and tree-sitter-swift are the versions graphifyy 0.9.126 resolves;
-# elixir is graphifyy's, erlang is tree-sitter-language-pack 0.11.0 (with its three dependencies,
+# elixir, objc and ocaml are graphifyy's, erlang and r are tree-sitter-language-pack 0.11.0 (with its three dependencies,
 # which it imports);
 # go, json and python are the versions in grammars/grammars.lock, for the check against the C goldens.
 tree-sitter==0.25.2 --hash=sha256:b43a9e4c89d4d0839de27cd4d6902d33396de700e9ff4c5ab7631f277a85ead9
@@ -10,6 +10,8 @@ tree-sitter-powershell==0.26.4 --hash=sha256:56508e4ac7aad1e3b26f2ef96b8d2b60b14
 tree-sitter-sql==0.3.11 --hash=sha256:5128b12f71ac0f5ebcc607f67a62cdc56a187c1a5ba7553feeb9c5f6f9bc3c72
 tree-sitter-elixir==0.3.5 --hash=sha256:ebfe3491a3d00ac50b12a3bfcabb1c564f3809ed8a095099fe87f49d6b3987e6
 tree-sitter-language-pack==0.11.0 --hash=sha256:d029f9dc282f66a25d35b13d23ff2cd7108cd0170b426e0c1f755892d022e68c
+tree-sitter-objc==3.0.2 --hash=sha256:e71282ac9c096a966bf2fa6a4ecdbea4bd037d3e01ea4aa9bbc64d9a4c0022f6
+tree-sitter-ocaml==0.26.0 --hash=sha256:cf83ceb4f85026246d0c1d2364c50f270e9e99e106831e6b9c92bb7ebec75514
 tree-sitter-c-sharp==0.23.5 --hash=sha256:aa88a780204cd153c4c1ae2d59c654cee1402212fa0d069823d6d34301587438
 tree-sitter-embedded-template==0.25.0 --hash=sha256:a7c88c3dd8b94b3c9efe8ae071ff6b1b936a27ac5f6e651845c3b9631fa4c1c2
 tree-sitter-yaml==0.7.2 --hash=sha256:f1a5c60c98b6c4c037aae023569f020d0c489fad8dc26fdfd5510363c9c29a41
