@@ -203,13 +203,14 @@ RUN set -e; /out/gsdump gen /regress /extra; for d in $(ls /extra); do mkdir -p 
 
 # The Rust gsdump against the Go one (ci/parity.sh): trees of the regress inputs and all mutants,
 # LOG lines, stall counts and kind names. Dirs without a Rust grammar yet are listed as skipped.
+# The build comes before the COPYs from go-run, so BuildKit runs the two at once.
 FROM src AS parity
-COPY --from=go-run /out /out
-COPY --from=go-run /extra /extra
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/src/target,sharing=private \
     sh ci/fresh.sh && cargo build --locked --release --example gsdump \
     && cp target/release/examples/gsdump /usr/local/bin/gsdump-rs
+COPY --from=go-run /out /out
+COPY --from=go-run /extra /extra
 RUN sh ci/parity.sh /out/gsdump gsdump-rs /extra full
 
 # Fuzzing (.github/workflows/fuzz.yml, plan Task 13), as dobbo-ca/deflate-rs: nightly and
