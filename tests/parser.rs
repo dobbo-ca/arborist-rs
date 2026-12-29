@@ -613,6 +613,22 @@ fn parse_stops_hostile() {
     });
 }
 
+// Issue #92: error recovery copies the children of its ERROR node again at every recovery,
+// which the advance calls do not show. The work cap counts the copies, so `parse` stops these;
+// `parse_budget`, which has no work cap, finishes them as before.
+#[test]
+fn parse_stops_recovery_copies() {
+    common::run_on_big_stack(|| {
+        let r = grammar("r");
+        let src = b"f(".repeat(10_000);
+        let mut p = parser(r);
+        assert!(p.parse(&src).is_none(), "parsed, want a stop");
+        assert!(p.parse_budget(&src, 0).is_some(), "parse_budget stopped");
+        // The same shape in a small input stays under the free copies.
+        assert!(p.parse(&src[..2000]).is_some(), "small input stopped");
+    });
+}
+
 // The default work cap stops an input that error recovery retries without end, and the parser
 // can be used again.
 #[test]

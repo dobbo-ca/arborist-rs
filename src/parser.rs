@@ -35,6 +35,13 @@ const MAX_COST_DIFFERENCE: u32 = 18 * ERROR_COST_PER_SKIPPED_TREE;
 /// sizeof(debug_buffer)
 const DEBUG_BUFFER_SIZE: usize = SERIALIZATION_BUFFER_SIZE;
 
+/// Error recovery copies the children of an ERROR node into the next one. Past `FREE_COPIES`
+/// (about 0.1 s of them, so that a small input never pays), `COPIES_PER_WORK` of them count as
+/// one advance call against `Limits::work_per_byte`. The regress corpus and its mutants have at
+/// most 6 copies per byte.
+const COPIES_PER_WORK: u64 = 16;
+const FREE_COPIES: u64 = 1 << 25;
+
 /// The `work_per_byte` of `Limits::default()`, which `Parser::parse` uses: 16 times the most
 /// work per byte of any valid input the ignored test `work_census` measures (8, over the regress
 /// corpus and the suite's large inputs).
@@ -43,8 +50,10 @@ pub const DEFAULT_WORK_PER_BYTE: u32 = 128;
 /// The limits of one parse (`Parser::parse_with`). A parse that hits one returns `None`.
 #[derive(Clone, Copy, Debug)]
 pub struct Limits<'a> {
-    /// Most advance calls per source byte, counting one more byte for the end of input. 0 is
-    /// no limit.
+    /// Most advance calls per source byte, counting one more byte for the end of input. After
+    /// the first 2^25 children that error recovery copies, every 16 more count as one call:
+    /// that copying is what grows with the square of the input on some broken sources. 0 is no
+    /// limit.
     pub work_per_byte: u32,
     /// Most advance calls in a row that do not pass the furthest byte reached, as in
     /// `Parser::parse_budget`. 0 is no limit.
@@ -132,6 +141,8 @@ pub struct Parser {
     pub(crate) scanner_generation: u64,
     /// The advance calls of the last parse, also of one that stopped. reset keeps it.
     pub(crate) last_work: u64,
+    /// The children that `recover_to_state` copied in this parse.
+    recovery_copies: u64,
 }
 
 /// ErrorStatus
@@ -1532,6 +1543,7 @@ impl Parser {
                 if error_child_count > 0 {
                     resume = *sp.ptr(error_tree);
                     let children = sp.ptr(error_tree).children;
+                    self.recovery_copies += u64::from(error_child_count);
                     sp.array_splice(&mut slice.subtrees, 0, 0, children, error_child_count);
                     for k in 0..error_child_count {
                         let t = sp.children[(slice.subtrees.off + k) as usize];
@@ -2314,6 +2326,7 @@ impl Parser {
             kept_language: None,
             scanner_generation: 0,
             last_work: 0,
+            recovery_copies: 0,
         };
         p.reset();
         p
@@ -2398,6 +2411,7 @@ impl Parser {
     /// `src`.
     pub fn parse_with(&mut self, src: &[u8], limits: &Limits<'_>) -> Option<&Tree> {
         self.last_work = 0;
+        self.recovery_copies = 0;
         self.language?;
         let max_stall = if limits.max_stall == 0 {
             u32::MAX
@@ -2461,7 +2475,9 @@ impl Parser {
                         stalled = stalled.wrapping_add(1);
                     }
                     if stalled > max_stall
-                        || work > max_work
+                        || work.saturating_add(
+                            self.recovery_copies.saturating_sub(FREE_COPIES) / COPIES_PER_WORK,
+                        ) > max_work
                         || limits.cancel.is_some_and(|c| c.load(Ordering::Relaxed))
                     {
                         self.lexer_state = lexer.into_state();

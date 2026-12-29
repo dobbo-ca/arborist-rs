@@ -44,3 +44,16 @@ merged. One dated entry per change: what changed and why.
 - Why (issue #90): the Erlang scanner walked a run of quotes, or the rest of the file after an
   unclosed triple-quoted string, again from every position, so 1 MB of `"` took minutes. It now
   remembers what it saw and jumps over it.
+
+## 2026-12-29: `work_per_byte` counts the copying of error recovery
+
+- `Limits::work_per_byte`, and so `parse` and `parse_with`: after the first 2^25 children that
+  `recover_to_state` copies from one ERROR node into the next, every 16 more count as one
+  advance call. A parse that hits the cap returns `None`, as before. `last_work` still counts
+  advance calls only.
+- Why (issue #92): on some broken sources that copying grows with the square of the input while
+  the advance calls stay at 1 to 2 per byte, so neither the cap nor a stall limit stopped them
+  (200 KB of `f(` in R: 18 s). C tree-sitter copies the same way.
+- `parse_budget` is unchanged: no work cap, the same result for every `n`. A caller that wants a
+  stall limit and this cap passes both to `parse_with`.
+
