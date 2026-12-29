@@ -79,7 +79,8 @@ jobs:
             find "corpus/$t" testdata/regress testdata/fuzz -type f -size +0 ! -name '*.dump.gz' | LC_ALL=C sort > "lists/$t"
             echo "$t: $(wc -l < "lists/$t") inputs"
           done
-          tar -czf fuzz-run.tgz fuzz-bin corpus lists
+          # The lists name seeds in testdata, and the shards have no checkout.
+          tar -czf fuzz-run.tgz fuzz-bin corpus lists testdata/regress testdata/fuzz
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: fuzz-run
