@@ -4,7 +4,7 @@
 //! ts_lexer__advance tests them: the "chunk" is `src[chunk_start..]`.
 
 use crate::length::{LENGTH_UNDEFINED, Length, length_is_undefined};
-use crate::{Lexer, LogType, Logger};
+use crate::{Lexer, LexerPosition, LogType, Logger};
 
 pub(crate) const BYTE_ORDER_MARK: i32 = 0xFEFF;
 /// TS_DECODE_ERROR
@@ -325,6 +325,26 @@ impl Lexer<'_> {
             self.get_chunk();
         }
         self.get_lookahead();
+    }
+
+    /// Where the lexer is.
+    pub fn position(&self) -> LexerPosition {
+        LexerPosition(self.state.current_position)
+    }
+
+    /// The lexer as `advance(false)` repeated up to `to` leaves it, in constant time. `to`
+    /// must be a `position` of the same source at or after the current one. False, with
+    /// nothing done, while a logger is set: it gets one message per character.
+    pub fn skip_to(&mut self, to: LexerPosition) -> bool {
+        if self.state.logger.is_some() {
+            return false;
+        }
+        self.go_to(to.0);
+        if !self.state.has_chunk {
+            self.get_chunk();
+        }
+        self.get_lookahead();
+        true
     }
 
     /// ts_lexer__mark_end
