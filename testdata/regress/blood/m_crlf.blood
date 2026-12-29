@@ -1,0 +1,54 @@
+namespace a.b
+
+fn strings() -> str {
+    let s = "plain // not a comment ${x + f("in")} tail"
+    let r = r"raw ${no}"
+    let h = r#"has "quotes" inside"#
+    let h2 = r##"a "# b"##
+    let t = """block "q" ${g()}"""
+    let c = 'x'
+    let b = b"bytes"
+    s
+}
+
+fn lines(v: view
+) -> u64 {
+    let x = foo
+    [1, 2]
+    let y = bar
+    (1, 2)
+    let z = items
+        .map { it => it + 1 }
+        .filter { mut x: u64 => x > 0 }
+    let w = match k {
+        .Some(v) => v
+        .None => 0
+    }
+    let q = make
+    .Variant
+    let p = make
+    .{ a: 1 }
+    each(z) { (a, b) -> u64 => a }
+    let n = Foo.Bar { a: 1 }
+    let lt = a < b
+    let shl = a << 2
+    let le = a <= b
+    let g = Map<str, Vec<u64>>.new()
+    let gg = pick<
+        u64
+        str
+    >(1)
+    let h = f<T> { x => x }
+    if f<T> { a } else { b }
+    let r = 0..10
+    let ri = 0..=n
+    assert .Ok == res
+    assert
+      .foo()
+    defer { close() }
+    try .Next
+    fail (1, 2)
+    y
+}
+
+struct S<T> where T: Ord { a: [u8; 16], b: fn(u64) -> u64 from { x, y.z } }

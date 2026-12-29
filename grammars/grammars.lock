@@ -6,8 +6,10 @@
 # it from tree-sitter-language-pack 0.11.0, which builds WhatsApp/tree-sitter-erlang a260cb65; r: the
 # same pack, r-lib/tree-sitter-r 0e6ef774; objc: the same source as the wheel; ocaml: the sdist has
 # one parser.c per grammar, and graphifyy loads `ocaml` (.ml) and `interface` (.mli), not `type`; commonlisp, dm,
-# fortran, solidity and vbnet (tree_sitter_vb_dotnet): the same source as the wheels).
+# fortran, solidity and vbnet (tree_sitter_vb_dotnet): the same source as the wheels; blood: Graphify Labs'
+# fork of anomalyco/blood, whose repository graphifyy takes the sdist from).
 bash github.com/tree-sitter/tree-sitter-bash v0.25.1 src 5ad30bb1a260c76df5397490b8bd97e272e62ed9c99be36fa53da959d7667e7f
+blood pypi.org/tree_sitter_blood 0.1.4 src f7cada04217fcf542f3edf73682970d740cffec72dd956e23a1852fa8b730e38
 c github.com/tree-sitter/tree-sitter-c v0.24.2 src f2883ff9b21f4a5bd5553c1b10366c418947d17a7bc6bf256124a7542f079dd2
 commonlisp pypi.org/tree_sitter_commonlisp 0.4.1 src 96f34705d1c5a2b0a281e40c2c35aff72859439a5ae91dc7eaccca3a660db130
 cpp github.com/tree-sitter/tree-sitter-cpp v0.23.4 src 2a35a43b4af6c9f7b69624ac00c2c50808912591450dc79c05dea03ac1bae814

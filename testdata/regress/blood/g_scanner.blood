@@ -1,0 +1,9 @@
+fn angles() {
+  let a = a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b a<b 
+  g(x)
+}
+fn hdr() { run { |a, b| => a }
+  other { a: from { b => b } }
+  { x, y => x }
+}
+fn open() { "unterminated ${

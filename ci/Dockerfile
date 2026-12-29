@@ -42,9 +42,9 @@ RUN set -e; grep -v '^#' /gen/grammars.lock | while read -r pkg module version d
         *)  curl -fsSL --retry 3 "https://proxy.golang.org/$module/@v/$version.zip" -o /gen/m.zip; \
             unzip -q -o /gen/m.zip "$module@$version/$dir/parser.c" -d /parsers;; \
         esac; \
-    done; rm -f /gen/m.zip; test "$(find /parsers -name parser.c | wc -l)" -eq 35
+    done; rm -f /gen/m.zip; test "$(find /parsers -name parser.c | wc -l)" -eq 36
 
-# gengrammar over all 35 grammars. Its own target dir and no cache mount: the build is small, and a
+# gengrammar over all 36 grammars. Its own target dir and no cache mount: the build is small, and a
 # fresh build cannot reuse a stale binary from the shared target cache.
 FROM src AS gen
 COPY --from=gen-src /parsers /parsers
@@ -52,10 +52,10 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
     CARGO_TARGET_DIR=/gen-target cargo build --locked --release -p gengrammar \
     && /gen-target/release/gengrammar --lock grammars/grammars.lock --src /parsers --out /out
 
-# The C runtime through py-tree-sitter (parity/py/tsdump.py), for commonlisp, dm, elixir, erlang,
+# The C runtime through py-tree-sitter (parity/py/tsdump.py), for blood, commonlisp, dm, elixir, erlang,
 # fortran, objc, ocaml, ocaml_interface, powershell, r, scala, solidity, sql, swift and vbnet: gositter v0.2.0 has scala v0.26.0 and not the others, so the Go oracles cannot check them. First the tool must equal the
 # C goldens of go, json and python (the same grammar versions), which proves the dump format; then
-# it dumps the inputs of the fifteen. Those dumps are their goldens: `ci` checks the
+# it dumps the inputs of the sixteen. Those dumps are their goldens: `ci` checks the
 # committed ones against them, and the gen job uploads them (gen-out regress/).
 FROM python:3.12-slim-bookworm AS py-oracle
 # The "C" locale, as the C goldens (go-tree-sitter never calls setlocale): Python sets LC_CTYPE from
@@ -70,7 +70,7 @@ RUN set -e; bad=0; n=0; for d in go json python; do \
         for f in /regress/$d/*.dump.gz; do n=$((n+1)); b=$(basename "$f" .gz); \
             gunzip -c "$f" | cmp -s - "/py-check/$d/$b" || { echo "py-oracle: differs from the C golden: $d/$b"; bad=$((bad+1)); }; \
         done; done; echo "py-oracle: $((n-bad)) of $n C goldens equal"; test "$bad" = 0
-RUN set -e; for d in commonlisp dm elixir erlang fortran objc ocaml ocaml_interface powershell r scala solidity sql swift vbnet; do python -I /py/tsdump.py $d /regress/$d /py-out/$d; done
+RUN set -e; for d in blood commonlisp dm elixir erlang fortran objc ocaml ocaml_interface powershell r scala solidity sql swift vbnet; do python -I /py/tsdump.py $d /regress/$d /py-out/$d; done
 
 # The generated files only, for `outputs: type=local` (.github/workflows/gen.yml).
 FROM scratch AS gen-out
@@ -132,8 +132,8 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 # gen stage built (its own target dir, no shared cache).
 FROM gen AS grammar-parity
 COPY --from=grammar-oracle /oracle-out /oracle-out
-# gositter v0.2.0 has scala v0.26.0 and no commonlisp, dm, elixir, erlang, fortran, objc, ocaml, ocaml_interface, powershell, r, solidity, sql,
-# swift or vbnet, so those fifteen are not in the oracle (the py-oracle
+# gositter v0.2.0 has scala v0.26.0 and no blood, commonlisp, dm, elixir, erlang, fortran, objc, ocaml, ocaml_interface, powershell, r, solidity, sql,
+# swift or vbnet, so those sixteen are not in the oracle (the py-oracle
 # stage checks their trees against the C runtime instead).
 RUN /gen-target/release/gengrammar --lock grammars/grammars.lock --src /parsers --oracle /oracle-out \
     bash c cpp csharp golang hcl java javascript json julia kotlin lua php python ruby rust tsx typescript verilog zig
@@ -147,10 +147,10 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
 FROM src AS ci
 # The regeneration diff (gen-check) is part of `test`.
 COPY --from=gen-check /ok /tmp/gen-ok
-# The committed commonlisp, dm, elixir, erlang, fortran, objc, ocaml, ocaml_interface, powershell, r, scala,
+# The committed blood, commonlisp, dm, elixir, erlang, fortran, objc, ocaml, ocaml_interface, powershell, r, scala,
 # solidity, sql, swift and vbnet goldens are the C runtime's dumps (py-oracle).
 COPY --from=py-oracle /py-out /py-out
-RUN set -e; bad=0; for d in commonlisp dm elixir erlang fortran objc ocaml ocaml_interface powershell r scala solidity sql swift vbnet; do \
+RUN set -e; bad=0; for d in blood commonlisp dm elixir erlang fortran objc ocaml ocaml_interface powershell r scala solidity sql swift vbnet; do \
         for f in /py-out/$d/*.dump; do cmp -s "$f" "testdata/regress/$d/$(basename "$f")" || { echo "py-oracle: stale or missing golden: $d/$(basename "$f")"; bad=1; }; done; \
         for f in testdata/regress/$d/*.dump; do test -f "/py-out/$d/$(basename "$f")" || { echo "py-oracle: no input for golden: $f"; bad=1; }; done; \
     done; test "$bad" = 0
@@ -187,14 +187,14 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     go vet ./cmd/gsdump && go build -o /out/gsdump ./cmd/gsdump
 
 # The Go oracle must equal the C goldens first: a red here is an oracle problem, not a port bug.
-# commonlisp, dm, elixir, erlang, fortran, objc, ocaml, ocaml_interface, powershell, r, scala, solidity,
+# blood, commonlisp, dm, elixir, erlang, fortran, objc, ocaml, ocaml_interface, powershell, r, scala, solidity,
 # sql, swift and vbnet goldens are the py-oracle's.
 # Then the mutants of every regress input (gsdump gen, seed 1), and every 10th of them for
 # parity-arm64.
 FROM go-oracle AS go-run
 COPY testdata/regress /regress
 RUN set -e; for d in $(/out/gsdump list); do /out/gsdump dump $d /regress/$d /go-c/$d; done; \
-    n=0; bad=0; for f in $(find /regress -name '*.dump.gz' ! -path '/regress/elixir/*' ! -path '/regress/erlang/*' ! -path '/regress/objc/*' ! -path '/regress/ocaml/*' ! -path '/regress/ocaml_interface/*' ! -path '/regress/r/*' ! -path '/regress/powershell/*' ! -path '/regress/scala/*' ! -path '/regress/sql/*' ! -path '/regress/swift/*' ! -path '/regress/commonlisp/*' ! -path '/regress/dm/*' ! -path '/regress/fortran/*' ! -path '/regress/solidity/*' ! -path '/regress/vbnet/*' | sort); do r=${f#/regress/}; n=$((n+1)); \
+    n=0; bad=0; for f in $(find /regress -name '*.dump.gz' ! -path '/regress/blood/*' ! -path '/regress/elixir/*' ! -path '/regress/erlang/*' ! -path '/regress/objc/*' ! -path '/regress/ocaml/*' ! -path '/regress/ocaml_interface/*' ! -path '/regress/r/*' ! -path '/regress/powershell/*' ! -path '/regress/scala/*' ! -path '/regress/sql/*' ! -path '/regress/swift/*' ! -path '/regress/commonlisp/*' ! -path '/regress/dm/*' ! -path '/regress/fortran/*' ! -path '/regress/solidity/*' ! -path '/regress/vbnet/*' | sort); do r=${f#/regress/}; n=$((n+1)); \
         gunzip -c "$f" | cmp -s - "/go-c/${r%.gz}" || { echo "go-run: Go differs from C: $r"; bad=$((bad+1)); }; done; \
     echo "go-run: $((n-bad)) of $n goldens equal"; test "$bad" = 0 && test "$n" = 1289
 RUN set -e; /out/gsdump gen /regress /extra; for d in $(ls /extra); do mkdir -p /extra10/$d; \

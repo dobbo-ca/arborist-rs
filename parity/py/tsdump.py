@@ -1,7 +1,7 @@
 """The C-runtime oracle for the grammars gositter v0.2.0 does not have at the locked version
 (scala v0.26.15, swift 0.7.4,
 powershell 0.26.4, sql 0.3.11, elixir 0.3.5, erlang and r of tree-sitter-language-pack 0.11.0, objc 3.0.2, ocaml 0.26.0,
-commonlisp 0.4.1, dm 0.25.4, fortran 0.6.0, solidity 1.2.13, vb-dotnet 0.3.0): the C runtime through py-tree-sitter, with the grammar wheels
+blood 0.1.4, commonlisp 0.4.1, dm 0.25.4, fortran 0.6.0, solidity 1.2.13, vb-dotnet 0.3.0): the C runtime through py-tree-sitter, with the grammar wheels
 graphifyy installs. The dump format is `treedump/src/lib.rs` (gositter `internal/treedump`),
 line for line, so its output is compared byte for byte with the Rust `gsdump dump`.
 
@@ -20,6 +20,7 @@ import tree_sitter as ts
 # (json, python, go: this tool against the C goldens) or against the Rust tool (the others).
 # "module:function" where the function is not `language`.
 MODULES = {
+    "blood": "tree_sitter_blood",
     "commonlisp": "tree_sitter_commonlisp",
     "dm": "tree_sitter_dm",
     "elixir": "tree_sitter_elixir",

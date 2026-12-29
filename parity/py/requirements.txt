@@ -1,6 +1,6 @@
 # The C runtime and the grammar wheels of the py-oracle stage (ci/Dockerfile), linux x86_64,
 # CPython 3.12. tree-sitter-scala and tree-sitter-swift are the versions graphifyy 0.9.126 resolves;
-# commonlisp, dm, elixir, fortran, objc, ocaml, solidity and vb-dotnet are graphifyy's, erlang and r are tree-sitter-language-pack 0.11.0 (with its three dependencies,
+# blood, commonlisp, dm, elixir, fortran, objc, ocaml, solidity and vb-dotnet are graphifyy's, erlang and r are tree-sitter-language-pack 0.11.0 (with its three dependencies,
 # which it imports);
 # go, json and python are the versions in grammars/grammars.lock, for the check against the C goldens.
 tree-sitter==0.25.2 --hash=sha256:b43a9e4c89d4d0839de27cd4d6902d33396de700e9ff4c5ab7631f277a85ead9
@@ -20,6 +20,7 @@ tree-sitter-vb-dotnet==0.3.0 --hash=sha256:7d2a2c6670c9f5917b3606e8a44045d1b508f
 tree-sitter-c-sharp==0.23.5 --hash=sha256:aa88a780204cd153c4c1ae2d59c654cee1402212fa0d069823d6d34301587438
 tree-sitter-embedded-template==0.25.0 --hash=sha256:a7c88c3dd8b94b3c9efe8ae071ff6b1b936a27ac5f6e651845c3b9631fa4c1c2
 tree-sitter-yaml==0.7.2 --hash=sha256:f1a5c60c98b6c4c037aae023569f020d0c489fad8dc26fdfd5510363c9c29a41
+tree-sitter-blood==0.1.4 --hash=sha256:a3692daa102f302d01b4c8b79a0d15738144b997c33697e62f52519f69eb5244
 tree-sitter-go==0.25.0 --hash=sha256:04b3b3cb4aff18e74e28d49b716c6f24cb71ddfdd66768987e26e4d0fa812f74
 tree-sitter-json==0.24.8 --hash=sha256:85cca779872f7278f3a74eb38533d34b9c4de4fd548615e3361fa64fe350ad0a
 tree-sitter-python==0.25.0 --hash=sha256:86f118e5eecad616ecdb81d171a36dde9bef5a0b21ed71ea9c3e390813c3baf5

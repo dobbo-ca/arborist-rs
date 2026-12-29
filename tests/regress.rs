@@ -1,6 +1,6 @@
-//! The regress corpus: 1,628 cases with the C runtime's dump of each (gositter
+//! The regress corpus: 1,641 cases with the C runtime's dump of each (gositter
 //! `regress_test.go`, plus swift): the corpus that CI unzips, and the replay of each case
-//! against its dump for all 35 grammars. The commonlisp, dm, elixir, erlang, fortran, solidity, vbnet,
+//! against its dump for all 36 grammars. The blood, commonlisp, dm, elixir, erlang, fortran, solidity, vbnet,
 //! objc, ocaml, ocaml_interface, powershell, r, scala, sql and swift dumps are from the py-oracle stage
 //! of ci/Dockerfile (the C runtime through py-tree-sitter).
 
@@ -11,9 +11,10 @@ use std::path::PathBuf;
 
 use arborist::{FieldId, Language, Node, Parser, SummaryCheck, TreeCursor};
 
-/// Cases per directory, from gositter v0.2.0 `testdata/regress`; commonlisp, dm, elixir, erlang, fortran, objc, ocaml, ocaml_interface, powershell, r, solidity, sql, swift and vbnet are ours, and hcl and kotlin keep a subset.
-const CASES: [(&str, usize); 35] = [
+/// Cases per directory, from gositter v0.2.0 `testdata/regress`; blood, commonlisp, dm, elixir, erlang, fortran, objc, ocaml, ocaml_interface, powershell, r, solidity, sql, swift and vbnet are ours, and hcl and kotlin keep a subset.
+const CASES: [(&str, usize); 36] = [
     ("bash", 65),
+    ("blood", 13),
     ("c", 50),
     ("cpp", 85),
     ("c-sharp", 73),
@@ -74,7 +75,7 @@ fn corpus_is_complete_and_unzipped() {
         }
         total += goldens.len();
     }
-    assert_eq!(total, 1628);
+    assert_eq!(total, 1641);
     assert_eq!(CASES.len(), common::DIRS.len());
 }
 
@@ -195,6 +196,7 @@ macro_rules! regress_wired {
 
 regress_wired! {
     regress_bash => "bash",
+    regress_blood => "blood",
     regress_c => "c",
     regress_cpp => "cpp",
     regress_c_sharp => "c-sharp",

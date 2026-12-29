@@ -1,0 +1,28 @@
+
+namespace shop
+pub struct Cart { total: u64, items: Vec<Item> }
+/// A cart of items.
+enum Shape { Circle(Radius), Square { side: u64 }, Empty }
+struct Item { price: u64 }
+impl Priced for Item {
+trait Priced { fn price(self) -> u64; }
+}
+    fn price(self) -> u64 { self.price }
+const LIMIT: u64 = 100
+type Total = u64
+layer Real : Clock { fn now(self) -> u64 { 0 } }
+service Clock { fn now(self) -> u64 fails { Err } { tick() } }
+
+bundle All { fn run() { same<u64>(1) } }
+fn std.num.by_key<T>(x: T) -> T needs { Fs } fails { IoError } { x }
+fn Cart.new(n: u64) -> Cart { Cart { total: n, items: Vec.new() } }
+    let a = Cart.new(2)
+fn run(c: Cart) -> u64 requires precheck(c) {
+    c.total()
+    let b = std.num.by_key<u64>(5)
+@inline
+}
+
+pub fn r#type() -> str { "${fmt(a)} and $$" }
+prop "never negative" { assert run(Cart.new(0)) >= 0 }
+test "cart totals $0" { run(Cart.new(1)) }

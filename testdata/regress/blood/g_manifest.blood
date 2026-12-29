@@ -1,0 +1,5 @@
+Package {
+  name: "mylib",
+  version: "0.1.0",
+  deps: [ { name: "std" }, { name: "net", path: "../net" } ],
+}
