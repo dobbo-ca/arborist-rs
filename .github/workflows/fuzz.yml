@@ -106,20 +106,34 @@ jobs:
         with: { name: fuzz-run }
       # docker run, so the PR's code does not run on the runner itself. New inputs go to the first
       # corpus dir. A shard that did not load every input of its list fails.
+      # One libFuzzer process is one core, and loading the parse corpus takes minutes, so the
+      # shard's list is split again over the runner's cores, one process each. advance_run loads in
+      # seconds, so every one of its processes takes the whole list.
       - shell: bash
         run: |
           tar -xzf fuzz-run.tgz
-          mkdir -p work/in work/new work/crashers
-          n=$SHARDS s=$SHARD
+          mkdir -p work/new work/crashers
+          n=$SHARDS s=$SHARD p=$(nproc)
           if [ "$TARGET" = advance_run ]; then n=1 s=0; fi
           awk -v n="$n" -v s="$s" 'NR % n == s' "lists/$TARGET" > "work/list-$SHARD"
-          i=0; while IFS= read -r f; do i=$((i+1)); cp "$f" "work/in/$i"; done < "work/list-$SHARD"
-          docker run --rm --network none -e ASAN_OPTIONS=detect_odr_violation=0 \
-            -v "$PWD/fuzz-bin:/fuzz:ro" -v "$PWD/work:/work" \
-            mirror.gcr.io/library/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c \
-            "/fuzz/$TARGET" /work/new /work/in -artifact_prefix=/work/crashers/ \
-            -max_total_time=$(((MAX_TOTAL_TIME + SHARDS - 1) / SHARDS)) -timeout=20 -rss_limit_mb=2048 2>&1 | tee log
-          grep -q "seed corpus: files: $(wc -l < "work/list-$SHARD") " log
+          pids=()
+          for ((k = 0; k < p; k++)); do
+            (
+              mkdir "work/in$k"
+              if [ "$TARGET" = advance_run ]; then cp "work/list-$SHARD" "work/part$k"
+              else awk -v p="$p" -v k="$k" 'NR % p == k' "work/list-$SHARD" > "work/part$k"; fi
+              i=0; while IFS= read -r f; do i=$((i+1)); cp "$f" "work/in$k/$i"; done < "work/part$k"
+              docker run --rm --network none -e ASAN_OPTIONS=detect_odr_violation=0 \
+                -v "$PWD/fuzz-bin:/fuzz:ro" -v "$PWD/work:/work" \
+                mirror.gcr.io/library/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c \
+                "/fuzz/$TARGET" /work/new "/work/in$k" -artifact_prefix=/work/crashers/ \
+                -max_total_time=$(((MAX_TOTAL_TIME + SHARDS - 1) / SHARDS)) -timeout=20 -rss_limit_mb=2048 2>&1 | tee "log$k" | sed "s/^/[$k] /"
+              grep -q "seed corpus: files: $(wc -l < "work/part$k") " "log$k"
+            ) &
+            pids+=($!)
+          done
+          rc=0; for pid in "${pids[@]}"; do wait "$pid" || rc=1; done
+          exit $rc
       - if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

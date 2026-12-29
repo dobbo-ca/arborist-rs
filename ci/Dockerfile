@@ -140,7 +140,8 @@ RUN /gen-target/release/gengrammar --lock grammars/grammars.lock --src /parsers 
 # The lex oracle (plan Task 8) against the committed lex.rs of all 21 grammars (code form). Its own
 # target dir and no cache mount, so nothing stale is reused.
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
-    CARGO_TARGET_DIR=/lex-target GRAMMAR_ORACLE=/oracle-out cargo test --locked --release -p arborist-grammars --test oracle_lex
+    CARGO_TARGET_DIR=/lex-target GRAMMAR_ORACLE=/oracle-out CARGO_PROFILE_RELEASE_LTO=off \
+    CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo test --locked --release -p arborist-grammars --test oracle_lex
 
 # The checks run in the build, so a red check fails the build; a rerun of the same source is a
 # BuildKit cache hit.
@@ -170,6 +171,9 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
     sh ci/fresh.sh && cargo test --locked --workspace
 
 # --- Parity ---
+
+# The parity, parity-arm64 and grammar-parity builds compare output, not speed: they build without
+# the LTO of [profile.release], which takes over half of their build time. `bench` keeps it.
 
 # The Go gsdump (parity/go/gsdump/main.go), built as cmd/gsdump inside a copy of the gositter v0.2.0
 # module so it can import internal/treedump. Pure Go (CGO_ENABLED=0); the module download is checked
@@ -207,7 +211,8 @@ RUN set -e; /out/gsdump gen /regress /extra; for d in $(ls /extra); do mkdir -p 
 FROM src AS parity
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/src/target,sharing=private \
-    sh ci/fresh.sh && cargo build --locked --release --example gsdump \
+    sh ci/fresh.sh && CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
+    cargo build --locked --release --example gsdump \
     && cp target/release/examples/gsdump /usr/local/bin/gsdump-rs
 COPY --from=go-run /out /out
 COPY --from=go-run /extra /extra
@@ -259,7 +264,8 @@ COPY --from=go-run /out /out
 COPY --from=go-run /extra10 /extra10
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/src/target,sharing=private \
-    sh ci/fresh.sh && cargo build --locked --release --example gsdump \
+    sh ci/fresh.sh && CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
+    cargo build --locked --release --example gsdump \
     && cp target/release/examples/gsdump /usr/local/bin/gsdump-rs
 RUN sh ci/parity.sh /out/gsdump gsdump-rs /extra10
 
