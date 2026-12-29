@@ -45,15 +45,16 @@ merged. One dated entry per change: what changed and why.
   unclosed triple-quoted string, again from every position, so 1 MB of `"` took minutes. It now
   remembers what it saw and jumps over it.
 
-## 2026-12-29: `work_per_byte` counts the copying of error recovery
+## 2026-12-29: `work_per_byte` counts the work on the stack and the trees; `parse_budget` has the cap
 
-- `Limits::work_per_byte`, and so `parse` and `parse_with`: after the first 2^25 children that
-  `recover_to_state` copies from one ERROR node into the next, every 16 more count as one
-  advance call. A parse that hits the cap returns `None`, as before. `last_work` still counts
-  advance calls only.
-- Why (issue #92): on some broken sources that copying grows with the square of the input while
-  the advance calls stay at 1 to 2 per byte, so neither the cap nor a stall limit stopped them
-  (200 KB of `f(` in R: 18 s). C tree-sitter copies the same way.
-- `parse_budget` is unchanged: no work cap, the same result for every `n`. A caller that wants a
-  stall limit and this cap passes both to `parse_with`.
-
+- `Limits::work_per_byte`, and so `parse` and `parse_with`: after the first 2^24 stack links
+  walked, children copied from one ERROR node into the next and nodes compared, every 8 more
+  count as one advance call. A parse that hits the cap returns `None`, as before. `last_work`
+  still counts advance calls only.
+- `parse_budget(src, n)` with `n > 0` now also has the work cap of `parse`
+  (`DEFAULT_WORK_PER_BYTE`). `n == 0` is no limit at all, as before.
+- Why (issue #92): on some broken sources that work grows with the square of the input while the
+  advance calls stay at 1 to 2 per byte, so no limit stopped them, and `parse_budget` did not
+  stop error recovery (80 KB of `! )` in C: minutes). C tree-sitter does the same work.
+- Not counted: what a lexer or external scanner reads again (a single token), and the parse that
+  finishes under the cap, which is as slow as before.
