@@ -16,6 +16,11 @@ arborist-treedump = { path = "../treedump" }
 # Not part of the root workspace: only this crate may depend on libfuzzer-sys (README, Differences).
 [workspace]
 
+# The generated grammar crate is most of the fuzz build. Unoptimised it builds 4x faster, and the
+# replay of the corpus runs at the same speed (the runtime keeps its optimisation).
+[profile.release.package.arborist-grammars]
+opt-level = 0
+
 [[bin]]
 name = "parse"
 path = "fuzz_targets/parse.rs"
