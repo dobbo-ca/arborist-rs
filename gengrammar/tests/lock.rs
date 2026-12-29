@@ -54,6 +54,7 @@ fn the_real_lock() {
         names,
         [
             "bash",
+            "blood",
             "c",
             "commonlisp",
             "cpp",

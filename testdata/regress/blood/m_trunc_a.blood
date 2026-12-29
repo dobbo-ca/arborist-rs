@@ -1,0 +1,11 @@
+namespace shop
+
+/// A cart of items.
+pub struct Cart { total: u64, items: Vec<Item> }
+struct Item { price: u64 }
+enum Shape { Circle(Radius), Square { side: u64 }, Empty }
+trait Priced { fn price(self) -> u64; }
+impl Priced for Item {
+    fn price(self) -> u64 { self.price }
+}
+type Total = u64
