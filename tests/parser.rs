@@ -1036,3 +1036,63 @@ fn named_child_past_count_not_in_comment() {
     assert_eq!(kids, ["identifier", "comment", "identifier"]);
     python_dump_is_go(&src, "notin-comment.py.go.dump");
 }
+
+// Issue #90: the Erlang scanner walked a run of quotes, or the rest of the file after an
+// opening without an end, from every position, so these took minutes.
+#[test]
+fn erlang_quotes_time() {
+    common::run_on_big_stack(|| {
+        let n = 1 << 18;
+        let run = vec![b'"'; n];
+        let run_newline = [&run[..n / 2], b"\n", &b"a.\n".repeat(n / 6)].concat();
+        let openers = b"x = \"\"\"\n".repeat(n / 8);
+        for src in [run, run_newline, openers] {
+            let start = Instant::now();
+            assert!(parser(grammar("erlang")).parse(&src).is_some(), "stopped");
+            let took = start.elapsed();
+            assert!(took < Duration::from_secs(10), "took {took:?}");
+        }
+    });
+}
+
+// With a logger the Erlang scanner walks all the text, as C does; without one it jumps over
+// what it has seen. The trees are the same, on one parser for every input.
+#[test]
+fn erlang_quotes_skip_as_walk() {
+    common::run_on_big_stack(|| {
+        const PARTS: [&[u8]; 9] = [
+            b"\"",
+            b"\"\"\"",
+            b"\"\"\"\"",
+            b"\n",
+            b" ",
+            b"~s",
+            b"a",
+            b".",
+            b"x = ",
+        ];
+        let erlang = grammar("erlang");
+        let (mut skipping, mut walking) = (parser(erlang), parser(erlang));
+        walking.set_logger(Some(Box::new(|_, _| {})));
+        let mut x = 1u32;
+        let mut next = |n: usize| {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            x as usize % n
+        };
+        for i in 0..2000 {
+            let mut src = Vec::new();
+            for _ in 0..next(60) {
+                src.extend_from_slice(PARTS[next(PARTS.len())]);
+            }
+            let got = skipping.parse(&src).map(|t| dump(t, &src));
+            let want = walking.parse(&src).map(|t| dump(t, &src));
+            assert!(
+                got.is_some() && got == want,
+                "input {i}: {}",
+                src.escape_ascii()
+            );
+        }
+    });
+}

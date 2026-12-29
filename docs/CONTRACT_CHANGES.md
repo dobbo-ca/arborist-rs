@@ -34,3 +34,13 @@ merged. One dated entry per change: what changed and why.
 - Decided in review, after fuzz timeouts in the scheduled fuzz runs.
 - Later (issue #83): with the error recovery of tree-sitter v0.25.10 those inputs parse. The limits
   stay: v0.25.10 still loops on some inputs (`TSX_LOOP` in `tests/parser.rs`).
+
+## 2026-12-29: `Lexer::position`, `Lexer::skip_to` and `LexerPosition`
+
+- `Lexer::position(&self) -> LexerPosition`, `Lexer::skip_to(&mut self, LexerPosition) -> bool`
+  and `LexerPosition::byte(self) -> u32`. `skip_to` leaves the lexer as `advance(false)`
+  repeated up to that position does, in constant time; it does nothing and returns false while
+  a logger is set. The position must be one of the same source.
+- Why (issue #90): the Erlang scanner walked a run of quotes, or the rest of the file after an
+  unclosed triple-quoted string, again from every position, so 1 MB of `"` took minutes. It now
+  remembers what it saw and jumps over it.

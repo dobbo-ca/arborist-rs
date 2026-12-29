@@ -408,6 +408,18 @@ pub struct Lexer<'s> {
 
 // The Lexer methods are in lexer.rs (lexer.c).
 
+/// A place in the source that a `Lexer` was at (`Lexer::position`), for `Lexer::skip_to`.
+/// Not in C: a scanner keeps one so that it does not walk the same text again.
+#[derive(Clone, Copy, Debug)]
+pub struct LexerPosition(pub(crate) crate::length::Length);
+
+impl LexerPosition {
+    /// The byte offset in the source.
+    pub fn byte(self) -> u32 {
+        self.0.bytes
+    }
+}
+
 /// set_contains: the C binary search, line for line.
 pub fn set_contains(ranges: &[CharacterRange], lookahead: i32) -> bool {
     let mut index = 0usize;

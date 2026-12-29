@@ -1,8 +1,12 @@
 //! Port of tree-sitter-erlang `src/scanner.c` at a260cb65 (copyright Meta Platforms, Inc. and
 //! affiliates, Apache License 2.0: `LICENSE`): triple-quoted strings (EEP 64), bare or after a
 //! `~`, `~s`, `~S`, `~b` or `~B` sigil. No state.
+//!
+//! Unlike C, the scanner keeps what it has seen of the source, until `reset`: C walks a run of
+//! quotes, or the rest of the file after an opening without an end, again from every position
+//! that it is called at, which takes quadratic time. The results are those of C.
 
-use arborist::{ExternalScanner, Lexer, SERIALIZATION_BUFFER_SIZE};
+use arborist::{ExternalScanner, Lexer, LexerPosition, SERIALIZATION_BUFFER_SIZE};
 
 // enum TokenType; the index is the external token index.
 const TQ_STRING: u16 = 0;
@@ -33,7 +37,26 @@ fn skip_to_end_of_line(lexer: &mut Lexer<'_>) {
     }
 }
 
-struct Scanner;
+/// A run of '"' from `from` to `end`, and the whitespace after it up to `line_end`.
+struct Run {
+    from: u32,
+    end: u32,
+    line_end: LexerPosition,
+}
+
+/// A search for a closing line that reached the end of input, at `eof`. It began at `from`, and
+/// no line after that starts with more than `quotes` '"'.
+struct Unclosed {
+    from: u32,
+    quotes: u16,
+    eof: LexerPosition,
+}
+
+#[derive(Default)]
+struct Scanner {
+    run: Option<Run>,
+    unclosed: Option<Unclosed>,
+}
 
 impl ExternalScanner for Scanner {
     fn scan(&mut self, lexer: &mut Lexer<'_>, valid_symbols: &[bool]) -> bool {
@@ -58,18 +81,41 @@ impl ExternalScanner for Scanner {
         if !(eat(lexer, b'"') && eat(lexer, b'"') && eat(lexer, b'"')) {
             return false;
         }
-        // uint16_t in C.
-        let mut delimiter_count: u16 = 3;
-        while eat(lexer, b'"') {
-            delimiter_count = delimiter_count.wrapping_add(1);
-        }
+        // The rest of the run and the whitespace after it.
+        let from = lexer.position().byte();
+        let end = match &self.run {
+            Some(run) if (run.from..=run.end).contains(&from) && lexer.skip_to(run.line_end) => {
+                run.end
+            }
+            _ => {
+                while eat(lexer, b'"') {}
+                let end = lexer.position().byte();
+                skip_to_end_of_line(lexer);
+                self.run = Some(Run {
+                    from,
+                    end,
+                    line_end: lexer.position(),
+                });
+                end
+            }
+        };
+        // uint16_t in C, so it wraps.
+        let delimiter_count = (end - from + 3) as u16;
         // Only whitespace to the end of the line.
-        skip_to_end_of_line(lexer);
         if !eat(lexer, b'\n') {
             return false;
         }
 
         // The end: a newline, whitespace, then the same number of '"'.
+        let from = lexer.position().byte();
+        if let Some(unclosed) = &self.unclosed
+            && from >= unclosed.from
+            && delimiter_count > unclosed.quotes
+            && lexer.skip_to(unclosed.eof)
+        {
+            return false;
+        }
+        let mut most_quotes = 0;
         loop {
             if eat(lexer, b'\n') {
                 skip_to_end_of_line(lexer);
@@ -86,7 +132,13 @@ impl ExternalScanner for Scanner {
                     };
                     return true;
                 }
+                most_quotes = most_quotes.max(delimiter_count - check);
             } else if lexer.eof() {
+                self.unclosed = Some(Unclosed {
+                    from,
+                    quotes: most_quotes,
+                    eof: lexer.position(),
+                });
                 return false;
             } else {
                 lexer.advance(false);
@@ -101,10 +153,12 @@ impl ExternalScanner for Scanner {
     fn deserialize(&mut self, _buf: &[u8]) {}
 
     fn reset(&mut self) -> bool {
+        // The next parse can have another source.
+        *self = Scanner::default();
         true
     }
 }
 
 pub(crate) fn new() -> Box<dyn ExternalScanner> {
-    Box::new(Scanner)
+    Box::new(Scanner::default())
 }
