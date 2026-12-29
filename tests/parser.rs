@@ -1050,7 +1050,7 @@ fn erlang_quotes_time() {
             let start = Instant::now();
             assert!(parser(grammar("erlang")).parse(&src).is_some(), "stopped");
             let took = start.elapsed();
-            assert!(took < Duration::from_secs(60), "took {took:?}");
+            assert!(took < Duration::from_secs(10), "took {took:?}");
         }
     });
 }
