@@ -1096,3 +1096,66 @@ fn erlang_quotes_skip_as_walk() {
         }
     });
 }
+
+// The Blood scanner read the rest of the file from every raw string without an end, so these
+// took minutes. `1r#"` reaches the scanner as `r#"` does.
+#[test]
+fn blood_raw_strings_time() {
+    common::run_on_big_stack(|| {
+        let n = 1 << 18;
+        for unit in ["f(r#\")\n", "1r#\"\n", "r#\"\"x\n"] {
+            let src = format!("fn a() {{\n{}}}\n", unit.repeat(n / unit.len()));
+            let start = Instant::now();
+            assert!(
+                parser(grammar("blood")).parse(src.as_bytes()).is_some(),
+                "stopped"
+            );
+            let took = start.elapsed();
+            assert!(took < Duration::from_secs(10), "{unit:?} took {took:?}");
+        }
+    });
+}
+
+// With a logger the Blood scanner walks all the text, as C does; without one it jumps over
+// what it has seen. The trees are the same, on one parser for every input.
+#[test]
+fn blood_raw_strings_skip_as_walk() {
+    common::run_on_big_stack(|| {
+        const PARTS: [&[u8]; 11] = [
+            b"r\"",
+            b"r#\"",
+            b"r##\"",
+            b"\"",
+            b"\"#",
+            b"\"##",
+            b"\n",
+            b"1",
+            b"f(",
+            b")",
+            b"fn a() {",
+        ];
+        let blood = grammar("blood");
+        let (mut skipping, mut walking) = (parser(blood), parser(blood));
+        walking.set_logger(Some(Box::new(|_, _| {})));
+        let mut x = 1u32;
+        let mut next = |n: usize| {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            x as usize % n
+        };
+        for i in 0..2000 {
+            let mut src = Vec::new();
+            for _ in 0..next(60) {
+                src.extend_from_slice(PARTS[next(PARTS.len())]);
+            }
+            let got = skipping.parse(&src).map(|t| dump(t, &src));
+            let want = walking.parse(&src).map(|t| dump(t, &src));
+            assert!(
+                got.is_some() && got == want,
+                "input {i}: {}",
+                src.escape_ascii()
+            );
+        }
+    });
+}
