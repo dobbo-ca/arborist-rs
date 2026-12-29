@@ -1,9 +1,12 @@
 //! Port of tree-sitter-blood 0.1.4 `src/scanner.c` (PyPI sdist): string content, raw strings, the
 //! tokens that depend on a line break, and the lookahead that tells a closure header or a type
-//! argument list from a block or a `<`. The C comments give the contract of each token. The
-//! scanner has no state.
+//! argument list from a block or a `<`. The C comments give the contract of each token. No state.
+//!
+//! Unlike C, the scanner keeps what a raw string without an end has shown of the source, until
+//! `reset`: C reads the rest of the file again from every opening that it is called at, which
+//! takes quadratic time. The results are those of C.
 
-use arborist::{ExternalScanner, Lexer, SERIALIZATION_BUFFER_SIZE};
+use arborist::{ExternalScanner, Lexer, LexerPosition, SERIALIZATION_BUFFER_SIZE};
 
 // enum TokenType; the index is the external token index.
 const STRING_CONTENT: usize = 0;
@@ -112,7 +115,28 @@ fn skip_ident(lexer: &mut Lexer<'_>, budget: &mut Budget<'_>) -> bool {
     true
 }
 
-fn scan_raw_string_after_r(lexer: &mut Lexer<'_>, budget: &mut Budget<'_>) -> Raw {
+/// What a search for the end of a raw string saw, when it reached the end of input at `eof`.
+/// It began at `from`. `closers` are the `"` that no later `"` has as many `#` after it as:
+/// the position and that count, by position, so the counts fall.
+struct Unclosed {
+    from: u32,
+    closers: Vec<(u32, u32)>,
+    eof: LexerPosition,
+}
+
+impl Unclosed {
+    /// No `"` at or after `from` has `hashes` `#` after it.
+    fn rules_out(&self, from: u32, hashes: u32) -> bool {
+        let next = self.closers.partition_point(|&(at, _)| at < from);
+        from >= self.from && self.closers.get(next).is_none_or(|&(_, n)| n < hashes)
+    }
+}
+
+fn scan_raw_string_after_r(
+    lexer: &mut Lexer<'_>,
+    budget: &mut Budget<'_>,
+    unclosed: Option<&mut Option<Unclosed>>,
+) -> Raw {
     let mut hashes = 0u32;
     while !lexer.eof() && is(lexer.lookahead, b'#') {
         if hashes == u32::MAX {
@@ -129,8 +153,17 @@ fn scan_raw_string_after_r(lexer: &mut Lexer<'_>, budget: &mut Budget<'_>) -> Ra
     if !advance_bounded(lexer, budget) {
         return Raw::Err;
     }
+    let from = lexer.position().byte();
+    if let Some(Some(seen)) = unclosed.as_deref()
+        && seen.rules_out(from, hashes)
+        && lexer.skip_to(seen.eof)
+    {
+        return Raw::Err;
+    }
+    let mut closers: Vec<(u32, u32)> = Vec::new();
     while !lexer.eof() {
         if is(lexer.lookahead, b'"') {
+            let at = lexer.position().byte();
             if !advance_bounded(lexer, budget) {
                 return Raw::Err;
             }
@@ -144,11 +177,24 @@ fn scan_raw_string_after_r(lexer: &mut Lexer<'_>, budget: &mut Budget<'_>) -> Ra
             if k == hashes {
                 return Raw::Ok;
             }
+            if unclosed.is_some() {
+                while closers.last().is_some_and(|&(_, n)| n <= k) {
+                    closers.pop();
+                }
+                closers.push((at, k));
+            }
             continue;
         }
         if !advance_bounded(lexer, budget) {
             return Raw::Err;
         }
+    }
+    if let Some(unclosed) = unclosed {
+        *unclosed = Some(Unclosed {
+            from,
+            closers,
+            eof: lexer.position(),
+        });
     }
     Raw::Err
 }
@@ -366,7 +412,7 @@ fn skip_balanced(lexer: &mut Lexer<'_>, budget: &mut Budget<'_>, open: u8, depth
             if !advance_bounded(lexer, budget) {
                 return false;
             }
-            match scan_raw_string_after_r(lexer, budget) {
+            match scan_raw_string_after_r(lexer, budget, None) {
                 Raw::Err => false,
                 Raw::None => skip_ident(lexer, budget),
                 Raw::Ok => true,
@@ -716,7 +762,9 @@ fn found(lexer: &mut Lexer<'_>, token: usize) -> bool {
 }
 
 #[derive(Default)]
-struct Scanner;
+struct Scanner {
+    unclosed: Option<Unclosed>,
+}
 
 impl ExternalScanner for Scanner {
     fn scan(&mut self, lexer: &mut Lexer<'_>, valid: &[bool]) -> bool {
@@ -878,7 +926,8 @@ impl ExternalScanner for Scanner {
 
         if valid[RAW_STRING] && is(lexer.lookahead, b'r') {
             lexer.advance(false);
-            if scan_raw_string_after_r(lexer, &mut None) != Raw::Ok {
+            let unclosed = Some(&mut self.unclosed);
+            if scan_raw_string_after_r(lexer, &mut None, unclosed) != Raw::Ok {
                 return false;
             }
             lexer.mark_end();
@@ -944,10 +993,12 @@ impl ExternalScanner for Scanner {
     fn deserialize(&mut self, _buf: &[u8]) {}
 
     fn reset(&mut self) -> bool {
+        // The next parse can have another source.
+        self.unclosed = None;
         true
     }
 }
 
 pub(crate) fn new() -> Box<dyn ExternalScanner> {
-    Box::new(Scanner)
+    Box::new(Scanner::default())
 }
