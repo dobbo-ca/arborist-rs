@@ -35,6 +35,16 @@ const MAX_COST_DIFFERENCE: u32 = 18 * ERROR_COST_PER_SKIPPED_TREE;
 /// sizeof(debug_buffer)
 const DEBUG_BUFFER_SIZE: usize = SERIALIZATION_BUFFER_SIZE;
 
+/// The advance calls do not show all the work of a parse: on some broken sources the stack links
+/// walked, the children copied from one ERROR node into the next and the nodes compared
+/// (`SubtreePool::visits`) grow with the square of the input while the advance calls stay at a few
+/// per byte. Past `FREE_VISITS`, so that a small input never pays, `VISITS_PER_WORK` of them
+/// count as one advance call against `Limits::work_per_byte`. The most per byte of the regress
+/// corpus and its mutants is 178 (a 2 KB deeply nested file), of 1.5 MB sources in the wrong
+/// grammar 46; the default cap allows 1024.
+const VISITS_PER_WORK: u64 = 8;
+const FREE_VISITS: u64 = 1 << 24;
+
 /// The `work_per_byte` of `Limits::default()`, which `Parser::parse` uses: 16 times the most
 /// work per byte of any valid input the ignored test `work_census` measures (8, over the regress
 /// corpus and the suite's large inputs).
@@ -43,8 +53,10 @@ pub const DEFAULT_WORK_PER_BYTE: u32 = 128;
 /// The limits of one parse (`Parser::parse_with`). A parse that hits one returns `None`.
 #[derive(Clone, Copy, Debug)]
 pub struct Limits<'a> {
-    /// Most advance calls per source byte, counting one more byte for the end of input. 0 is
-    /// no limit.
+    /// Most advance calls per source byte, counting one more byte for the end of input. The
+    /// work on the parse stack and the trees counts too: after the first 2^24 stack links
+    /// walked, children copied and nodes compared, every 8 more count as one call. That work
+    /// is what grows with the square of the input on some broken sources. 0 is no limit.
     pub work_per_byte: u32,
     /// Most advance calls in a row that do not pass the furthest byte reached, as in
     /// `Parser::parse_budget`. 0 is no limit.
@@ -1532,6 +1544,7 @@ impl Parser {
                 if error_child_count > 0 {
                     resume = *sp.ptr(error_tree);
                     let children = sp.ptr(error_tree).children;
+                    sp.visits += u64::from(error_child_count);
                     sp.array_splice(&mut slice.subtrees, 0, 0, children, error_child_count);
                     for k in 0..error_child_count {
                         let t = sp.children[(slice.subtrees.off + k) as usize];
@@ -2381,12 +2394,16 @@ impl Parser {
         self.parse_with(src, &Limits::default())
     }
 
-    /// `parse` with no cap on the total work, but `None` once advance ran more than
-    /// `max_stall` times in a row without passing the furthest byte reached; the parser is
-    /// then reset. 0 is no limit. The count depends only on the language and `src`.
+    /// `parse`, and `None` also once advance ran more than `max_stall` times in a row without
+    /// passing the furthest byte reached; the parser is then reset. 0 is no limit at all, not
+    /// even the work cap of `parse`. Where it stops depends only on the language and `src`.
     pub fn parse_budget(&mut self, src: &[u8], max_stall: u32) -> Option<&Tree> {
         let limits = Limits {
-            work_per_byte: 0,
+            work_per_byte: if max_stall == 0 {
+                0
+            } else {
+                DEFAULT_WORK_PER_BYTE
+            },
             max_stall,
             cancel: None,
         };
@@ -2398,6 +2415,7 @@ impl Parser {
     /// `src`.
     pub fn parse_with(&mut self, src: &[u8], limits: &Limits<'_>) -> Option<&Tree> {
         self.last_work = 0;
+        self.tree.pool.visits = 0;
         self.language?;
         let max_stall = if limits.max_stall == 0 {
             u32::MAX
@@ -2461,7 +2479,9 @@ impl Parser {
                         stalled = stalled.wrapping_add(1);
                     }
                     if stalled > max_stall
-                        || work > max_work
+                        || work.saturating_add(
+                            self.tree.pool.visits.saturating_sub(FREE_VISITS) / VISITS_PER_WORK,
+                        ) > max_work
                         || limits.cancel.is_some_and(|c| c.load(Ordering::Relaxed))
                     {
                         self.lexer_state = lexer.into_state();

@@ -220,6 +220,11 @@ pub(crate) struct SubtreePool {
     /// recover_to_state: the ERROR node whose children start the next ERROR node.
     /// child_count 0: none.
     pub(crate) resume: SubtreeHeap,
+
+    /// The work of this parse that the advance calls do not show and that grows with the
+    /// square of the input on some broken sources: stack links walked, children copied from
+    /// one ERROR node into the next, and nodes compared (`Limits::work_per_byte`).
+    pub(crate) visits: u64,
 }
 
 /// Children blocks are handed out in size classes: one class per size up to 64, then four
@@ -270,6 +275,7 @@ impl Default for SubtreePool {
             quick_free: 0,
             merged_free: 0,
             resume: SubtreeHeap::default(),
+            visits: 0,
         }
     }
 }
@@ -2060,6 +2066,7 @@ impl SubtreePool {
 
         while let Some(right) = self.tree_stack.pop() {
             let left = self.tree_stack.pop().unwrap();
+            self.visits += 1;
 
             let mut result = 0;
             if self.symbol(left) < self.symbol(right) {

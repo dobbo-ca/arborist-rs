@@ -613,6 +613,31 @@ fn parse_stops_hostile() {
     });
 }
 
+// Issue #92: on these the time grows with the square of the input while the advance calls stay
+// at 1 or 2 per byte: `f(` in R copies the children of the ERROR node again at every recovery,
+// `! )` in C walks the stack again and again. The work cap counts both, so `parse` and
+// `parse_budget` stop; with no limit at all they finish.
+#[test]
+fn parse_stops_recovery_work() {
+    common::run_on_big_stack(|| {
+        for (dir, unit, n) in [("r", "f(", 10_000), ("c", "! )", 5_000)] {
+            let src = unit.repeat(n).into_bytes();
+            let mut p = parser(grammar(dir));
+            assert!(p.parse(&src).is_none(), "{dir}: parsed, want a stop");
+            assert!(
+                p.parse_budget(&src, 1 << 20).is_none(),
+                "{dir}: parse_budget parsed, want a stop"
+            );
+            assert!(p.parse_budget(&src, 0).is_some(), "{dir}: no limit stopped");
+            // The same shape in a small input stays under the free work.
+            assert!(
+                p.parse(&src[..2000]).is_some(),
+                "{dir}: small input stopped"
+            );
+        }
+    });
+}
+
 // The default work cap stops an input that error recovery retries without end, and the parser
 // can be used again.
 #[test]

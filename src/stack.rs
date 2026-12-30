@@ -649,6 +649,7 @@ impl Stack {
                 }
                 let link = node.links[0];
                 it.node = link.node;
+                sp.visits += 1;
                 if link.subtree != NULL_SUBTREE {
                     sp.array_push(&mut it.subtrees, link.subtree);
                     sp.retain(link.subtree);
@@ -673,6 +674,7 @@ impl Stack {
                     break;
                 }
                 let link = node.links[0];
+                sp.visits += 1;
                 self.summarize(it_node, self.iterators[0].subtree_count);
                 let it = &mut self.iterators[0];
                 it.node = link.node;
@@ -736,6 +738,7 @@ impl Stack {
                         (link, next)
                     };
 
+                    sp.visits += 1;
                     let next_iterator = &mut self.iterators[next];
                     next_iterator.node = link.node;
                     if link.subtree != NULL_SUBTREE {
@@ -949,6 +952,7 @@ impl Stack {
             sp.children[off as usize] = link.subtree;
             self.node_pool.push(below);
             below = link.node;
+            sp.visits += 1;
         }
         let mut subtrees = SubtreeArray::default();
         let n = (sp.children.len() - mark) as u32;
@@ -1052,6 +1056,7 @@ impl Stack {
                     continue;
                 }
 
+                sp.visits += 1;
                 for j in 1..=link_count {
                     if j == link_count {
                         self.iterators[i].node = self.nodes[node_index as usize].links[0].node;
@@ -1105,6 +1110,7 @@ impl Stack {
                 self.chain.pop();
             }
             node_index = link.node;
+            sp.visits += 1;
             if link.subtree != NULL_SUBTREE {
                 sp.array_push(&mut subtrees, link.subtree);
                 sp.retain(link.subtree);
