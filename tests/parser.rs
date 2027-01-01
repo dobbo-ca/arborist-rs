@@ -1184,3 +1184,34 @@ fn blood_raw_strings_skip_as_walk() {
         }
     });
 }
+
+/// `start`, `unit` repeated up to `n` bytes, then `end` parses within 10 s, with any tree. The
+/// parse has its own thread: one that never returns fails the test and does not hang it.
+fn parses_in_time(dir: &'static str, start: &str, unit: &str, n: usize, end: &str) {
+    let src = format!("{start}{}{end}", unit.repeat(n / unit.len()));
+    let (done, parsed) = std::sync::mpsc::channel();
+    std::thread::Builder::new()
+        .stack_size(64 << 20)
+        .spawn(move || {
+            let parsed = parser(grammar(dir)).parse(src.as_bytes()).is_some();
+            done.send(parsed)
+        })
+        .unwrap();
+    let parsed = parsed.recv_timeout(Duration::from_secs(10));
+    assert_eq!(parsed, Ok(true), "{dir}: {start:?} {unit:?} {end:?}");
+}
+
+// The Kotlin scanner skips an annotation on a new line up to a space, in one loop where a
+// constructor can follow and in another where a getter can. C does not test for the end of input
+// in them, so these never returned, and no limit or cancel flag stopped them.
+#[test]
+fn kotlin_annotation_at_end_of_input() {
+    for src in [
+        "class A\n@B",
+        "val x: Int\n@B",
+        "val x = 1\n@B(",
+        "val x = 1\n@B(1)",
+    ] {
+        parses_in_time("kotlin", "", src, src.len(), "");
+    }
+}

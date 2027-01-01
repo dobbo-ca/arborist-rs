@@ -338,11 +338,10 @@ fn scan_semi(lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> (usize,
             }
             Some('@') => {
                 if valid_symbols[TOK_CONSTRUCTOR] {
-                    // C does not test eof here. Lookahead stays 0 at the end
+                    // C does not test eof here: lookahead stays 0 at the end
                     // of input and Advance does nothing there, so C never
                     // returns when the input ends inside the annotation.
-                    // Kept: the loop below does not return either.
-                    while !iswspace(lexer.lookahead) {
+                    while !lexer.eof() && !iswspace(lexer.lookahead) {
                         lexer.advance(true);
                     }
                     while iswspace(lexer.lookahead) {
@@ -358,9 +357,10 @@ fn scan_semi(lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> (usize,
                 }
                 if valid_symbols[TOK_GET] || valid_symbols[TOK_SET] {
                     let mut saw_paren = false;
-                    // Same as above: no eof test, endless at the end of input.
-                    while (saw_paren && lexer.lookahead != '\n' as i32)
-                        || (!saw_paren && !iswspace(lexer.lookahead))
+                    // Same as above: endless at the end of input in C.
+                    while !lexer.eof()
+                        && ((saw_paren && lexer.lookahead != '\n' as i32)
+                            || (!saw_paren && !iswspace(lexer.lookahead)))
                     {
                         lexer.advance(true);
                         if lexer.lookahead == '(' as i32 {
