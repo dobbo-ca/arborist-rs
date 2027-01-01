@@ -70,5 +70,8 @@ merged. One dated entry per change: what changed and why.
 - `Limits::work_per_byte` also counts the steps of a skip over an error, and the nodes two stack
   versions have to merge. A skip that comes to a place where an earlier one has been ends where
   that one did, so the steps do not grow with the square of a line any more.
+- `Limits::cancel` is also read at every step of such a skip. One skip can go to the end of the
+  source within one advance call, and a scanner that reads to the end at every step makes that
+  take long. What the scanner reads there is not counted (see above).
 - No stack depth depends on the source: `parse`, `Node::parent`, `Node::child_by_field_id` and
   `Node::to_sexp` ran out of stack on deep trees, which aborts the process.

@@ -717,6 +717,36 @@ fn parse_with_cancel_thread() {
     });
 }
 
+// A skip over an error can take a whole advance call to the end of the source, with a run of the
+// scanner at every step. A cancel flag set in the middle of it, here by the logger, stops it there.
+#[test]
+fn parse_with_cancel_in_skip() {
+    let cancel = Arc::new(AtomicBool::new(false));
+    let steps = Arc::new(Mutex::new(0));
+    let mut p = parser(grammar("dm"));
+    let (flag, count) = (Arc::clone(&cancel), Arc::clone(&steps));
+    p.set_logger(Some(Box::new(move |_, m: &[u8]| {
+        if m == b"skip_unrecognized_character" {
+            flag.store(true, Ordering::Relaxed);
+        } else if m.starts_with(b"lex_internal") && flag.load(Ordering::Relaxed) {
+            *count.lock().unwrap() += 1;
+        }
+    })));
+    let limits = Limits {
+        cancel: Some(&cancel),
+        ..NO_LIMITS
+    };
+    let src = "a ".repeat(1000);
+    assert!(p.parse_with(src.as_bytes(), &limits).is_none(), "parsed");
+    assert!(cancel.load(Ordering::Relaxed), "no skip");
+    assert_eq!(*steps.lock().unwrap(), 0, "steps after the cancel");
+
+    // The stop leaves nothing of the skip behind.
+    p.set_logger(None);
+    let want = sexp_of(&mut parser(grammar("dm")), src.as_bytes());
+    assert!(sexp_of(&mut p, src.as_bytes()) == want, "tree differs");
+}
+
 /// Work and time of one parse with no limit, which must finish: (work, length, ns).
 fn census_parse(p: &mut Parser, src: &[u8], name: &str) -> (u64, u64, u128) {
     let start = Instant::now();

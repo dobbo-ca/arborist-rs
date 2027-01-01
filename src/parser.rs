@@ -63,7 +63,8 @@ pub struct Limits<'a> {
     /// Most advance calls in a row that do not pass the furthest byte reached, as in
     /// `Parser::parse_budget`. 0 is no limit.
     pub max_stall: u32,
-    /// The parse stops once this is set. It is read after every advance call.
+    /// The parse stops once this is set. It is read after every advance call, and at every step
+    /// of a skip over an error.
     pub cancel: Option<&'a AtomicBool>,
 }
 
@@ -692,13 +693,15 @@ impl Parser {
         lookahead_end_byte
     }
 
-    // ts_parser__lex
+    // ts_parser__lex. `None` once `cancel` is set: a skip over an error can go to the end of the
+    // source and run the scanner at every position, so it cannot wait for the next advance call.
     fn lex(
         &mut self,
         lexer: &mut Lexer<'_>,
         version: StackVersion,
         parse_state: StateId,
-    ) -> Subtree {
+        cancel: Option<&AtomicBool>,
+    ) -> Option<Subtree> {
         let lang = self.lang();
 
         let mut lex_mode = lang.lex_mode_for_state(parse_state);
@@ -708,7 +711,7 @@ impl Parser {
                     .s("no_lookahead_after_non_terminal_extra")
                     .log(lexer);
             }
-            return NULL_SUBTREE;
+            return Some(NULL_SUBTREE);
         }
 
         let start_position = self.stack.position(version);
@@ -841,6 +844,9 @@ impl Parser {
             if !known_skip {
                 known_skip = self.error_skip_step(lexer, external_token);
             }
+            if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+                return None;
+            }
             error_end_position = lexer.state.current_position;
         }
 
@@ -940,7 +946,7 @@ impl Parser {
             let size = self.tree.pool.total_size(result).bytes;
             log_lookahead(lexer, name, size);
         }
-        result
+        Some(result)
     }
 
     // ts_parser__get_cached_token: (token, index of the first action, action count,
@@ -2003,8 +2009,13 @@ impl Parser {
         self.recover(lexer, version, lookahead);
     }
 
-    // ts_parser__advance
-    fn advance(&mut self, lexer: &mut Lexer<'_>, version: StackVersion) -> bool {
+    // ts_parser__advance. False if `cancel` stopped it.
+    fn advance(
+        &mut self,
+        lexer: &mut Lexer<'_>,
+        version: StackVersion,
+        cancel: Option<&AtomicBool>,
+    ) -> bool {
         let lang = self.lang();
         let mut state = self.stack.state(version);
         let position = self.stack.position(version).bytes;
@@ -2019,7 +2030,10 @@ impl Parser {
             // Otherwise, re-run the lexer.
             if needs_lex {
                 needs_lex = false;
-                lookahead = self.lex(lexer, version, state);
+                let Some(token) = self.lex(lexer, version, state, cancel) else {
+                    return false;
+                };
+                lookahead = token;
 
                 if lookahead != NULL_SUBTREE {
                     self.set_cached_token(position, last_external_token, lookahead);
@@ -2574,7 +2588,7 @@ impl Parser {
                             .log(&mut lexer);
                     }
 
-                    self.advance(&mut lexer, version);
+                    let cancelled = !self.advance(&mut lexer, version, limits.cancel);
                     work = work.saturating_add(1);
 
                     let position = self.stack.position(version).bytes;
@@ -2585,7 +2599,8 @@ impl Parser {
                     } else {
                         stalled = stalled.wrapping_add(1);
                     }
-                    if stalled > max_stall
+                    if cancelled
+                        || stalled > max_stall
                         || self.tree.pool.ext_full
                         || work.saturating_add(
                             self.tree.pool.visits.saturating_sub(FREE_VISITS) / VISITS_PER_WORK,
