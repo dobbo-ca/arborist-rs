@@ -1263,3 +1263,62 @@ fn external_states_memory() {
     let (n, max) = (p.ext_slab_cap(), 64 * src.len());
     assert!(n < max, "{n} bytes of states for {} of source", src.len());
 }
+
+// No word is a token in the error state of dm, so the lexer skips to the end of the line, and
+// it did that again at every word: this took 15 s.
+#[test]
+fn dm_words_time() {
+    common::run_on_big_stack(|| {
+        let src = "a ".repeat(32_000);
+        let start = Instant::now();
+        parser(grammar("dm")).parse(src.as_bytes());
+        let took = start.elapsed();
+        assert!(took < Duration::from_secs(5), "took {took:?}");
+    });
+}
+
+// With a logger the lexer takes every step of every skip over an error, as C does; without one
+// it jumps to where an earlier skip ended. The trees are the same, on one parser for every input.
+#[test]
+fn error_skips_as_walk() {
+    common::run_on_big_stack(|| {
+        const PARTS: [&[u8]; 16] = [
+            b"a ",
+            b"a ",
+            b"a ",
+            b"\xff",
+            b"\xe2\x82",
+            "\u{e9}".as_bytes(),
+            b"\n",
+            b"\n    ",
+            b"\"",
+            b"'",
+            b"(",
+            b"}",
+            b"\\",
+            b"$",
+            b"#{",
+            b"/*",
+        ];
+        for dir in common::DIRS {
+            let (mut jumping, mut walking) = (parser(grammar(dir)), parser(grammar(dir)));
+            walking.set_logger(Some(Box::new(|_, _| {})));
+            let mut x = 1u32;
+            let mut next = |n: usize| {
+                x ^= x << 13;
+                x ^= x >> 17;
+                x ^= x << 5;
+                x as usize % n
+            };
+            for i in 0..100 {
+                let mut src = Vec::new();
+                for _ in 0..next(60) {
+                    src.extend_from_slice(PARTS[next(PARTS.len())]);
+                }
+                let got = jumping.parse(&src).map(|t| dump(t, &src));
+                let want = walking.parse(&src).map(|t| dump(t, &src));
+                assert!(got == want, "{dir} input {i}: {}", src.escape_ascii());
+            }
+        }
+    });
+}

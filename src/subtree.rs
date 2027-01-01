@@ -237,7 +237,8 @@ pub(crate) struct SubtreePool {
 
     /// The work of this parse that the advance calls do not show and that grows with the
     /// square of the input on some broken sources: stack links walked, children copied from
-    /// one ERROR node into the next, and nodes compared (`Limits::work_per_byte`).
+    /// one ERROR node into the next, nodes compared, and steps of skips over an error
+    /// (`Limits::work_per_byte`).
     pub(crate) visits: u64,
 }
 
