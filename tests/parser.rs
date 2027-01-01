@@ -1198,6 +1198,8 @@ fn parses_in_time(dir: &'static str, start: &str, unit: &str, n: usize, end: &st
         })
         .unwrap();
     let parsed = parsed.recv_timeout(Duration::from_secs(10));
+    let cut = |s: &str| s.chars().take(40).collect::<String>();
+    let (start, end) = (cut(start), cut(end));
     assert_eq!(parsed, Ok(true), "{dir}: {start:?} {unit:?} {end:?}");
 }
 
@@ -1241,6 +1243,10 @@ fn swift_rescan_time() {
     for unit in ["a /* b\n", "a /* /*b*/\n", "#", "a ##\"b\n"] {
         parses_in_time("swift", "", unit, 1 << 18, "");
     }
+
+    // In error recovery, from each `#`.
+    let hashes = "#".repeat(1 << 16);
+    parses_in_time("swift", &hashes, "\"", 1, &"x".repeat(1 << 16));
 }
 
 #[test]
@@ -1316,7 +1322,15 @@ fn javascript_rescan_time() {
     for dir in ["javascript", "typescript", "tsx"] {
         parses_in_time(dir, "a", "\n//c", 1 << 18, "\n.b");
         parses_in_time(dir, "a", "\n/*c*/", 1 << 18, "\n.b");
+        parses_in_time(dir, "a\n", "/*c*/", 1 << 18, "\n.b");
+        // Each scan gets to the end of the text after the last line break too.
+        let blank = format!("{}.b", " ".repeat(1 << 17));
+        parses_in_time(dir, "a", "\n/*c*/", 1 << 17, &blank);
     }
+
+    parses_in_time("javascript", "a", "/*c*/", 1 << 18, "\n.b");
+    parses_in_time("javascript", "a", "/*c*/ ", 1 << 18, "\n.b");
+    parses_in_time("javascript", "a", "\r//c\r", 1 << 18, ".b");
 }
 
 /// With a logger a scanner walks all the text, as C does; without one it jumps over what it has
@@ -1332,7 +1346,7 @@ fn skips_as_walks(dir: &'static str, parts: &'static [&'static str]) {
             x ^= x << 5;
             x as usize % n
         };
-        for i in 0..500 {
+        for i in 0..5000 {
             let src: String = (0..next(40)).map(|_| parts[next(parts.len())]).collect();
             let src = src.as_bytes();
             let got = skipping.parse(src).map(|t| dump(t, src));
@@ -1395,7 +1409,7 @@ fn swift_skips_as_walks() {
         "swift",
         &[
             "a", "/*", "*/", "*", "/", "//", "\n", " ", "#", "##", "\"", "\\", "(", ")", "\\#(",
-            "\"#", "\"##", "é", "\0", ";",
+            "\"#", "\"##", "\\##(", "###", "é", "\0", ";",
         ],
     );
 }
@@ -1566,7 +1580,7 @@ fn javascript_skips_as_walks() {
             dir,
             &[
                 "a", "b ? c", "?", ":", "\n", " ", "//", "//c\n", "/*", "*/", "/*c*/", "/*\n*/",
-                "*", "/", ".", ";", "}", "{", "\u{2028}", "\0",
+                "*", "/", ".", ";", "}", "{", ",", "\r", "//c\r", "\u{2028}", "\0",
             ],
         );
     }

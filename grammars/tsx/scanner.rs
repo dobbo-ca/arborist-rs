@@ -9,6 +9,8 @@ use crate::lex::{Comments, Walk};
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Scanner {
     comments: Comments,
+    /// The inside of a block comment without an end.
+    unclosed: Walk,
 }
 
 // enum TokenType
@@ -49,15 +51,15 @@ fn scan_template_chars(lexer: &mut arborist::Lexer<'_>) -> bool {
 // scan_whitespace_and_comments
 fn scan_whitespace_and_comments(
     lexer: &mut arborist::Lexer<'_>,
-    comments: &mut Comments,
+    scanner: &mut Scanner,
     scanned_comment: &mut bool,
 ) -> bool {
-    let mut seen = false;
-    loop {
+    if scanner.comments.jump(lexer, scanned_comment) {
+        return scanner.comments.result == Some(true);
+    }
+    let mut comments = Comments::start(lexer);
+    let result = loop {
         while iswspace(lexer.lookahead) {
-            if lexer.lookahead == '\n' as i32 {
-                comments.newline(lexer, &mut seen, scanned_comment);
-            }
             lexer.advance(true);
         }
 
@@ -65,51 +67,51 @@ fn scan_whitespace_and_comments(
             let start = lexer.position().byte();
             lexer.advance(true);
 
-            if lexer.lookahead == '/' as i32 {
+            let line = lexer.lookahead == '/' as i32;
+            if line {
                 lexer.advance(true);
                 while lexer.lookahead != 0 && lexer.lookahead != '\n' as i32 {
                     lexer.advance(true);
                 }
                 *scanned_comment = true;
-                comments.comment(lexer);
             } else if lexer.lookahead == '*' as i32 {
                 lexer.advance(true);
-                if comments.unclosed.jump(lexer) {
-                    continue;
-                }
-                let mut walk = Walk::start(lexer);
-                let mut closed = false;
-                while lexer.lookahead != 0 {
-                    if lexer.lookahead == '*' as i32 {
-                        lexer.advance(true);
-                        if lexer.lookahead == '/' as i32 {
+                if !scanner.unclosed.jump(lexer) {
+                    let mut walk = Walk::start(lexer);
+                    let mut closed = false;
+                    while lexer.lookahead != 0 {
+                        if lexer.lookahead == '*' as i32 {
                             lexer.advance(true);
-                            closed = true;
-                            break;
+                            if lexer.lookahead == '/' as i32 {
+                                lexer.advance(true);
+                                closed = true;
+                                break;
+                            }
+                        } else {
+                            lexer.advance(true);
                         }
-                    } else {
-                        lexer.advance(true);
+                    }
+                    if !closed {
+                        walk.reach(lexer);
+                        scanner.unclosed = walk;
                     }
                 }
-                if closed {
-                    comments.block(start, seen, lexer);
-                } else {
-                    walk.reach(lexer);
-                    comments.unclosed = walk;
-                }
             } else {
-                return false;
+                break false;
             }
+            comments.comment(start, line, lexer);
         } else {
-            return true;
+            break true;
         }
-    }
+    };
+    scanner.comments = comments.end(lexer, Some(result));
+    result
 }
 
 // scan_automatic_semicolon
 fn scan_automatic_semicolon(
     lexer: &mut arborist::Lexer<'_>,
-    comments: &mut Comments,
+    scanner: &mut Scanner,
     valid_symbols: &[bool],
     scanned_comment: &mut bool,
 ) -> bool {
@@ -145,7 +147,7 @@ fn scan_automatic_semicolon(
 
     lexer.advance(true);
 
-    if !scan_whitespace_and_comments(lexer, comments, scanned_comment) {
+    if !scan_whitespace_and_comments(lexer, scanner, scanned_comment) {
         return false;
     }
 
@@ -350,12 +352,7 @@ impl arborist::ExternalScanner for Scanner {
             || valid_symbols[TOK_FUNCTION_SIGNATURE_AUTOMATIC_SEMICOLON]
         {
             let mut scanned_comment = false;
-            let ret = scan_automatic_semicolon(
-                lexer,
-                &mut self.comments,
-                valid_symbols,
-                &mut scanned_comment,
-            );
+            let ret = scan_automatic_semicolon(lexer, self, valid_symbols, &mut scanned_comment);
             if !ret
                 && !scanned_comment
                 && valid_symbols[TOK_TERNARY_QMARK]

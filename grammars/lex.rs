@@ -200,44 +200,51 @@ impl<K: PartialEq> Walks<K> {
     }
 }
 
-/// What the comment skipping before an automatic semicolon remembers (JavaScript, TypeScript).
+/// A scan over whitespace and comments (JavaScript, TypeScript). One from any place in it that
+/// is not inside a comment ends where it did, with the same result.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Comments {
-    /// The newlines between comments.
-    lines: Walk,
-    /// Where the last comment of `lines` that `scanned_comment` tells of ends.
+    walk: Walk,
+    /// Where the last comment that `scanned_comment` tells of ends.
     last: u32,
-    /// The inside of a block comment without an end.
-    pub(crate) unclosed: Walk,
+    pub(crate) result: Option<bool>,
 }
 
 impl Comments {
-    /// At a newline between comments: goes to the last one that is known. `seen`: not the
-    /// first one of this scan.
-    pub(crate) fn newline(
-        &mut self,
-        l: &mut arborist::Lexer<'_>,
-        seen: &mut bool,
-        scanned_comment: &mut bool,
-    ) {
-        let (at, first) = (l.position().byte(), !*seen);
-        if self.lines.pass(l, seen) {
-            *scanned_comment |= self.last > at;
-        } else if first {
-            self.last = 0;
+    /// A scan that begins here.
+    pub(crate) fn start(l: &arborist::Lexer<'_>) -> Self {
+        Comments {
+            walk: Walk::start(l),
+            ..Comments::default()
         }
     }
 
-    /// A comment that `scanned_comment` tells of ends here.
-    pub(crate) fn comment(&mut self, l: &arborist::Lexer<'_>) {
-        self.last = l.position().byte();
+    /// The comment from `start` ends here. `told`: `scanned_comment` tells of it.
+    pub(crate) fn comment(&mut self, start: u32, told: bool, l: &arborist::Lexer<'_>) {
+        let end = l.position().byte();
+        self.walk.except(start + 1, end - 1);
+        if told {
+            self.last = end;
+        }
     }
 
-    /// The block comment from `start` ends here; a newline in it is not between comments.
-    pub(crate) fn block(&mut self, start: u32, seen: bool, l: &arborist::Lexer<'_>) {
-        if seen {
-            self.lines.except(start, l.position().byte() - 1);
+    /// The scan ends here.
+    pub(crate) fn end(mut self, l: &arborist::Lexer<'_>, result: Option<bool>) -> Self {
+        self.walk.reach(l);
+        self.result = result;
+        self
+    }
+
+    /// Goes to the end of this scan if one from here is a part of it.
+    pub(crate) fn jump(&self, l: &mut arborist::Lexer<'_>, scanned_comment: &mut bool) -> bool {
+        let at = l.position().byte();
+        if !self.walk.jump(l) {
+            return false;
         }
+        // The scan skips, and a `?` after it can be a token.
+        l.mark_start();
+        *scanned_comment |= self.last > at;
+        true
     }
 }
 
