@@ -1182,7 +1182,12 @@ impl Parser {
                     .push(&self.tree.pool, slice_version, t, false, next_state);
             }
 
-            for j in 0..slice_version {
+            // A halted version does not merge (ts_stack_can_merge).
+            let mut k = 0;
+            while let Some(j) = self.stack.live_version(k)
+                && j < slice_version
+            {
+                k += 1;
                 if j == version {
                     continue;
                 }

@@ -141,6 +141,11 @@ pub(crate) fn shrink_slab(c: usize, n: usize, max: usize) -> bool {
 #[derive(Debug, Default)]
 pub(crate) struct Stack {
     pub(crate) heads: Vec<StackHead>,
+    /// Whether a version is halted, and if so the others, in order. Halted ones pile up until
+    /// condense_stack, on some broken sources by the hundred, and every reduction asks for
+    /// the others.
+    any_halted: bool,
+    live: Vec<StackVersion>,
     pub(crate) slices: Vec<StackSlice>,
     pub(crate) iterators: Vec<StackIterator>,
     /// pop_all
@@ -508,6 +513,50 @@ impl Stack {
         }
     }
 
+    /// The k-th version that is not halted.
+    pub(crate) fn live_version(&self, k: usize) -> Option<StackVersion> {
+        if self.any_halted {
+            return self.live.get(k).copied();
+        }
+        (k < self.heads.len()).then_some(k as StackVersion)
+    }
+
+    /// Puts heads[version] in `live` or takes it out, as its status says.
+    fn update_live(&mut self, version: usize) {
+        let halted = self.heads[version].status == STACK_STATUS_HALTED;
+        if !self.any_halted {
+            if !halted {
+                return;
+            }
+            self.any_halted = true;
+            self.live.clear();
+            self.live.extend(0..self.heads.len() as StackVersion);
+        }
+        match self.live.binary_search(&(version as StackVersion)) {
+            Ok(i) if halted => {
+                self.live.remove(i);
+            }
+            Err(i) if !halted => self.live.insert(i, version as StackVersion),
+            _ => {}
+        }
+    }
+
+    /// Takes heads[version] out of the list: the versions above it move down by one.
+    fn head_remove(&mut self, version: usize) {
+        self.heads.remove(version);
+        if !self.any_halted {
+            return;
+        }
+        let i = self.live.partition_point(|&v| (v as usize) < version);
+        if self.live.get(i) == Some(&(version as StackVersion)) {
+            self.live.remove(i);
+        }
+        for v in &mut self.live[i..] {
+            *v -= 1;
+        }
+        self.any_halted = self.live.len() < self.heads.len();
+    }
+
     /// stack_head_delete, of heads[version].
     pub(crate) fn head_delete(&mut self, sp: &mut SubtreePool, version: StackVersion) {
         let h = &mut self.heads[version as usize];
@@ -545,6 +594,7 @@ impl Stack {
         };
         let last_external_token = head.last_external_token;
         self.heads.push(head);
+        self.update_live(self.heads.len() - 1);
         self.node_retain(node);
         if last_external_token != NULL_SUBTREE {
             sp.retain(last_external_token);
@@ -856,8 +906,10 @@ impl Stack {
 
     /// ts_stack_halted_version_count
     pub(crate) fn halted_version_count(&self) -> u32 {
-        let halted = |h: &&StackHead| h.status == STACK_STATUS_HALTED;
-        self.heads.iter().filter(halted).count() as u32
+        if !self.any_halted {
+            return 0;
+        }
+        (self.heads.len() - self.live.len()) as u32
     }
 
     /// ts_stack_state
@@ -1211,7 +1263,7 @@ impl Stack {
     /// ts_stack_remove_version
     pub(crate) fn remove_version(&mut self, sp: &mut SubtreePool, version: StackVersion) {
         self.head_delete(sp, version);
-        self.heads.remove(version as usize);
+        self.head_remove(version as usize);
     }
 
     /// ts_stack_renumber_version
@@ -1230,12 +1282,15 @@ impl Stack {
         }
         self.head_delete(sp, v2);
         self.heads[t] = std::mem::take(&mut self.heads[s]);
-        self.heads.remove(s);
+        self.update_live(t);
+        self.head_remove(s);
     }
 
     /// ts_stack_swap_versions
     pub(crate) fn swap_versions(&mut self, v1: StackVersion, v2: StackVersion) {
         self.heads.swap(v1 as usize, v2 as usize);
+        self.update_live(v1 as usize);
+        self.update_live(v2 as usize);
     }
 
     /// ts_stack_copy_version
@@ -1255,6 +1310,7 @@ impl Stack {
         };
         let (node, last_external_token) = (head.node, head.last_external_token);
         self.heads.push(head);
+        self.update_live(self.heads.len() - 1);
         self.node_retain(node);
         if last_external_token != NULL_SUBTREE {
             sp.retain(last_external_token);
@@ -1310,6 +1366,7 @@ impl Stack {
     /// ts_stack_halt
     pub(crate) fn halt(&mut self, version: StackVersion) {
         self.heads[version as usize].status = STACK_STATUS_HALTED;
+        self.update_live(version as usize);
     }
 
     /// ts_stack_pause
@@ -1351,6 +1408,7 @@ impl Stack {
             self.head_delete(sp, version as StackVersion);
         }
         self.heads.clear();
+        self.any_halted = false;
         self.heads.push(StackHead {
             node: self.base_node,
             status: STACK_STATUS_ACTIVE,

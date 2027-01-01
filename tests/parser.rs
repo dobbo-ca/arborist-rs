@@ -1236,3 +1236,18 @@ fn child_by_field_deep_small_stack() {
         }
     });
 }
+
+// A reduction tried to merge with every stack version, and the halted ones pile up with the
+// length of this source: this took 15 s. About 1.5 s now, so a busy machine gets three tries.
+#[test]
+fn halted_versions_time() {
+    common::run_on_big_stack(|| {
+        let src = "filePath \n inout ".to_string() + &"->-= ".repeat(1200);
+        let fast = (0..3).any(|_| {
+            let start = Instant::now();
+            parser(grammar("swift")).parse(src.as_bytes());
+            start.elapsed() < Duration::from_secs(5)
+        });
+        assert!(fast, "over 5 s three times");
+    });
+}
