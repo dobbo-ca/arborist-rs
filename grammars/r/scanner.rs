@@ -79,10 +79,7 @@ fn scan_else_with_leading_newlines(lexer: &mut Lexer<'_>) -> bool {
 
 /// `r"-(...)-"`. C keeps the quote and the bracket in a `char`, so a code point counts by its low
 /// byte there.
-fn scan_raw_string_literal(
-    lexer: &mut Lexer<'_>,
-    unclosed: &mut Walks<(u8, u32, u8)>,
-) -> bool {
+fn scan_raw_string_literal(lexer: &mut Lexer<'_>, unclosed: &mut Walks<(u8, u32, u8)>) -> bool {
     lexer.mark_end();
     lexer.advance(false);
 
