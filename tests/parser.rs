@@ -1253,15 +1253,28 @@ fn halted_versions_time() {
 }
 
 // A valid source with a scanner state of about 1 KB, which changes at every token of the empty
-// strings. The tokens alternate between two states, so the states must not take a multiple of
-// the source (7 MB of this source filled the slab of 2^32 bytes, and parse panicked).
+// strings. The tokens alternate between a few states, so the states must not take a multiple of
+// the source (7 MB of the Ruby source filled the slab of 2^32 bytes, and parse panicked). In
+// Python the states differ only in a quote in the middle, between the quotes of the f-strings and
+// the indents.
 #[test]
 fn external_states_memory() {
-    let src = "\"#{".repeat(200) + &"\"\" ".repeat(30_000) + &"}\"".repeat(200);
-    let mut p = parser(grammar("ruby"));
-    assert!(!p.parse(src.as_bytes()).unwrap().root_node().has_error());
-    let (n, max) = (p.ext_slab_cap(), 64 * src.len());
-    assert!(n < max, "{n} bytes of states for {} of source", src.len());
+    let ruby = "\"#{".repeat(200) + &"\"\" ".repeat(30_000) + &"}\"".repeat(200);
+    let indent = |n| " ".repeat(n);
+    let ifs: String = (0..300).map(|n| indent(n) + "if a:\n").collect();
+    let strings = "f\"{".repeat(8) + &"\"\" '' ".repeat(20_000) + &"}\"".repeat(8);
+    let python = ifs + &indent(300) + &strings + "\n";
+    for (dir, src) in [("ruby", ruby), ("python", python)] {
+        let mut p = parser(grammar(dir));
+        let tree = p.parse(src.as_bytes()).unwrap();
+        assert!(!tree.root_node().has_error(), "{dir}");
+        let (n, max) = (p.ext_slab_cap(), 64 * src.len());
+        assert!(
+            n < max,
+            "{dir}: {n} bytes of states for {} of source",
+            src.len()
+        );
+    }
 }
 
 // No word is a token in the error state of dm, so the lexer skips to the end of the line, and

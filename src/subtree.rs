@@ -391,10 +391,19 @@ impl SubtreePool {
         let n = state.len();
         let mut slot = None;
         if n > EXT_STATE_INLINE {
-            // Most states are stacks, so two of them differ in length or at an end.
-            let word = |at: usize| u64::from_le_bytes(*state[at..].first_chunk().unwrap());
-            let hash = (word(0).wrapping_add(word(n - 8).rotate_left(32)) ^ n as u64)
-                .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            // Every word, the last one up to its end, times an odd number of its own. A sum, so
+            // that no product waits for the one before it.
+            const K: u64 = 0x9E37_79B9_7F4A_7C15;
+            let hash = state
+                .as_chunks()
+                .0
+                .iter()
+                .chain(state.last_chunk())
+                .map(|word| u64::from_le_bytes(*word))
+                .zip((1u64..).step_by(2))
+                .fold((n as u64).wrapping_mul(K), |hash, (word, i)| {
+                    hash.wrapping_add(word.wrapping_mul(K.wrapping_mul(i)))
+                })
                 >> 52;
             self.ext_offsets.resize(EXT_OFFSETS, 0);
             let known = &mut self.ext_offsets[hash as usize % EXT_OFFSETS];

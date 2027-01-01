@@ -463,7 +463,13 @@ fn external_scanner_state_slab() {
     assert_eq!(first, Some(0));
     assert_eq!(sp.add_external_scanner_state(&b), Some(100));
     assert_eq!(sp.add_external_scanner_state(&a), first);
-    assert_eq!(sp.ext.len(), 200);
+    // A state that differs only in the middle has its own slot.
+    let mut c = a;
+    c[50] = 7;
+    assert_eq!(sp.add_external_scanner_state(&c), Some(200));
+    assert_eq!(sp.add_external_scanner_state(&a), first);
+    assert_eq!(sp.add_external_scanner_state(&c), Some(200));
+    assert_eq!(sp.ext.len(), 300);
 
     // Zero pages that nothing touches.
     sp.ext = vec![0; u32::MAX as usize - 99];

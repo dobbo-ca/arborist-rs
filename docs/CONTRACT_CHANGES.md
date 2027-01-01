@@ -65,8 +65,8 @@ merged. One dated entry per change: what changed and why.
   Positions are 32 bits, and such a source parsed as its first `len % 2^32` bytes, or never
   ended.
 - They also return `None`, where they panicked, when the states of the external scanner do not
-  fit in 2^32 bytes. A state above 24 bytes that was added shortly before is not added again, so
-  that takes far longer sources.
+  fit in 2^32 bytes. A state above 24 bytes is not added again while a table of 4096 entries, by
+  the hash of the state, still has it, so that takes far longer sources.
 - `Limits::work_per_byte` also counts the steps of a skip over an error, and the nodes two stack
   versions have to merge. A skip that comes to a place where an earlier one has been ends where
   that one did, so the steps do not grow with the square of a line any more.
