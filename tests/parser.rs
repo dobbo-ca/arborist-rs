@@ -1184,3 +1184,41 @@ fn blood_raw_strings_skip_as_walk() {
         }
     });
 }
+
+/// Runs `f` on a thread with 2 MiB of stack, what `std::thread::spawn` gives a caller.
+fn run_on_default_stack(f: impl FnOnce() + Send + 'static) {
+    std::thread::Builder::new()
+        .stack_size(2 << 20)
+        .spawn(f)
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+// Every merge of two stack versions puts a link on top of the last one, so releasing the stack
+// walks a chain as long as the source. It must not recurse: a stack overflow aborts the process.
+#[test]
+fn stack_release_deep_small_stack() {
+    run_on_default_stack(|| {
+        let src = "#ifndef ".to_string() + &"{ -".repeat(40_000);
+        assert!(parser(grammar("c")).parse(src.as_bytes()).is_some());
+    });
+}
+
+// Two stack versions that ran side by side over the whole source and then merge: the merge of
+// their nodes goes down the whole stack and must not recurse.
+#[test]
+fn stack_merge_deep_small_stack() {
+    run_on_default_stack(|| {
+        for (dir, src) in [
+            (
+                "fortran",
+                "private use abstract ".to_string() + &"b\n!= ...".repeat(20_000),
+            ),
+            ("php", "<?php $a".to_string() + &"\n#".repeat(50_000)),
+        ] {
+            let parsed = parser(grammar(dir)).parse(src.as_bytes()).is_some();
+            assert!(parsed, "{dir}: stopped");
+        }
+    });
+}

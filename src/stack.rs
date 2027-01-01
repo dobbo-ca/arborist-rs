@@ -210,40 +210,39 @@ impl Stack {
         node.ref_count = node.ref_count.wrapping_add(1);
     }
 
-    /// stack_node_release
+    /// stack_node_release. C recurses for every link but the first, and those links can
+    /// chain over the whole stack. Here `pending` holds the freed nodes that still have
+    /// links to release, and how many.
     pub(crate) fn node_release(&mut self, sp: &mut SubtreePool, node: u32) {
+        let mut pending: Vec<(u32, u16)> = Vec::new();
         let mut node = node;
         loop {
             let n = &mut self.nodes[node as usize];
             n.ref_count = n.ref_count.wrapping_sub(1);
-            if n.ref_count > 0 {
-                return;
+            let freed = n.ref_count == 0;
+            let mut link_count = n.link_count;
+            if freed && link_count == 0 {
+                self.node_pool.push(node);
+            }
+            if !freed || link_count == 0 {
+                let Some(next) = pending.pop() else {
+                    return;
+                };
+                (node, link_count) = next;
             }
 
-            let mut first_predecessor = 0;
-            let link_count = n.link_count;
-            if link_count > 0 {
-                for i in (1..link_count as usize).rev() {
-                    let link = *self.link(node, i);
-                    if link.subtree != NULL_SUBTREE {
-                        sp.release(link.subtree);
-                    }
-                    self.node_release(sp, link.node);
-                }
-                let link = self.nodes[node as usize].links[0];
-                if link.subtree != NULL_SUBTREE {
-                    sp.release(link.subtree);
-                }
-                first_predecessor = link.node;
+            // The last link first, as in C.
+            let link = *self.link(node, link_count as usize - 1);
+            if link.subtree != NULL_SUBTREE {
+                sp.release(link.subtree);
             }
-
-            // C keeps at most MAX_NODE_POOL_SIZE nodes and frees the rest.
-            self.node_pool.push(node);
-
-            if first_predecessor == 0 {
-                return;
+            if link_count > 1 {
+                pending.push((node, link_count - 1));
+            } else {
+                // C keeps at most MAX_NODE_POOL_SIZE nodes and frees the rest.
+                self.node_pool.push(node);
             }
-            node = first_predecessor;
+            node = link.node;
         }
     }
 
@@ -382,10 +381,55 @@ impl Stack {
             && sp.external_scanner_state_eq(left, right)
     }
 
-    /// stack_node_add_link. Allocates no node, so node indexes hold.
+    /// stack_node_add_link. Allocates no node, so node indexes hold. C recurses to merge the
+    /// nodes below two equivalent links, down to the base of the stack; here the merges under
+    /// way wait in `merging`: the node, the link added to it, the node that link is merged
+    /// into, and the next of its links.
     pub(crate) fn node_add_link(&mut self, sp: &mut SubtreePool, node: u32, link: StackLink) {
+        let mut merging: Vec<(u32, StackLink, u32, usize)> = Vec::new();
+        let (mut node, mut link) = (node, link);
+        loop {
+            if let Some(existing) = self.add_link_or_merge(sp, node, link) {
+                sp.visits += 1;
+                merging.push((node, link, existing, 0));
+            }
+
+            // The next link to add, of the innermost merge that has one left.
+            loop {
+                let Some(merge) = merging.last_mut() else {
+                    return;
+                };
+                let (parent, added, existing, j) = *merge;
+                if j < self.nodes[added.node as usize].link_count as usize {
+                    merge.3 += 1;
+                    (node, link) = (existing, *self.link(added.node, j));
+                    break;
+                }
+                merging.pop();
+
+                let mut dynamic_precedence = self.nodes[added.node as usize].dynamic_precedence;
+                if added.subtree != NULL_SUBTREE {
+                    dynamic_precedence =
+                        dynamic_precedence.wrapping_add(sp.dynamic_precedence(added.subtree));
+                }
+                let n = &mut self.nodes[parent as usize];
+                if dynamic_precedence > n.dynamic_precedence {
+                    n.dynamic_precedence = dynamic_precedence;
+                }
+            }
+        }
+    }
+
+    /// The body of stack_node_add_link up to its recursion: Some(existing) if the links of
+    /// link.node are to be added to the node `existing` instead.
+    fn add_link_or_merge(
+        &mut self,
+        sp: &mut SubtreePool,
+        node: u32,
+        link: StackLink,
+    ) -> Option<u32> {
         if link.node == node {
-            return;
+            return None;
         }
         let n = node as usize;
         let ln = link.node as usize;
@@ -407,10 +451,10 @@ impl Stack {
                             .dynamic_precedence
                             .wrapping_add(sp.dynamic_precedence(link.subtree));
                     }
-                    return;
+                    return None;
                 }
 
-                // If the previous nodes are mergeable, merge them recursively.
+                // If the previous nodes are mergeable, merge them.
                 let existing = existing_link.node;
                 let existing_node = &self.nodes[existing as usize];
                 let link_node = &self.nodes[ln];
@@ -418,28 +462,14 @@ impl Stack {
                     && existing_node.position.bytes == link_node.position.bytes
                     && existing_node.error_cost == link_node.error_cost
                 {
-                    let mut j = 0;
-                    while j < self.nodes[ln].link_count as usize {
-                        let l = *self.link(link.node, j);
-                        self.node_add_link(sp, existing, l);
-                        j += 1;
-                    }
-                    let mut dynamic_precedence = self.nodes[ln].dynamic_precedence;
-                    if link.subtree != NULL_SUBTREE {
-                        dynamic_precedence =
-                            dynamic_precedence.wrapping_add(sp.dynamic_precedence(link.subtree));
-                    }
-                    if dynamic_precedence > self.nodes[n].dynamic_precedence {
-                        self.nodes[n].dynamic_precedence = dynamic_precedence;
-                    }
-                    return;
+                    return Some(existing);
                 }
             }
             i += 1;
         }
 
         if self.nodes[n].link_count == MAX_LINK_COUNT {
-            return;
+            return None;
         }
 
         self.node_retain(link.node);
@@ -466,6 +496,8 @@ impl Stack {
         if dynamic_precedence > self.nodes[n].dynamic_precedence {
             self.nodes[n].dynamic_precedence = dynamic_precedence;
         }
+
+        None
     }
 
     /// summaryFree
