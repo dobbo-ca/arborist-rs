@@ -1,10 +1,22 @@
 //! Port of tree-sitter-javascript v0.25.0 `src/scanner.c` (gositter `grammars/javascript/scanner.go`). The scanner has no state: C create returns NULL, serialize writes nothing and
 //! deserialize ignores its input. `scan` is ported below.
+//! Unlike C, the scanner keeps what it has seen of the comments (`Comments`), until the next
+//! parse. The results are those of C.
 
 use crate::cctype::{iswalpha, iswdigit, iswspace};
+use crate::lex::{Comments, Walk};
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct Scanner;
+pub struct Scanner {
+    /// Up to a line break, by `comment_condition`.
+    same_line: [Comments; 2],
+    /// After a line break.
+    next_lines: Comments,
+    /// The inside of a line comment. The grammar ends one at `\r` too, and the next begins in it.
+    line_comment: Walk,
+    /// The inside of a block comment without an end.
+    unclosed: Walk,
+}
 
 // enum TokenType
 const TOK_AUTOMATIC_SEMICOLON: usize = 0;
@@ -43,9 +55,11 @@ const WS_REJECT: i32 = 0; // Semicolon is illegal, ie a syntax error occurred
 const WS_NO_NEWLINE: i32 = 1; // Unclear if semicolon will be legal, continue
 const WS_ACCEPT: i32 = 2; // Semicolon is legal, assuming a comment was encountered
 
-// scan_whitespace_and_comments
+// scan_whitespace_and_comments. `comments` is the scan that this is a part of.
 fn scan_whitespace_and_comments(
     lexer: &mut arborist::Lexer<'_>,
+    scanner: &mut Scanner,
+    comments: &mut Comments,
     scanned_comment: &mut bool,
     consume: bool,
 ) -> i32 {
@@ -57,45 +71,60 @@ fn scan_whitespace_and_comments(
         }
 
         if lexer.lookahead == '/' as i32 {
+            let start = lexer.position().byte();
             lexer.advance(true);
 
             if lexer.lookahead == '/' as i32 {
                 lexer.advance(true);
-                while lexer.lookahead != 0
-                    && lexer.lookahead != '\n' as i32
-                    && lexer.lookahead != 0x2028
-                    && lexer.lookahead != 0x2029
-                {
-                    lexer.advance(true);
-                }
-                *scanned_comment = true;
-            } else if lexer.lookahead == '*' as i32 {
-                lexer.advance(true);
-                while lexer.lookahead != 0 {
-                    if lexer.lookahead == '*' as i32 {
-                        lexer.advance(true);
-                        if lexer.lookahead == '/' as i32 {
-                            lexer.advance(true);
-                            *scanned_comment = true;
-
-                            if lexer.lookahead != '/' as i32 && !consume {
-                                if saw_block_newline {
-                                    return WS_ACCEPT;
-                                }
-                                return WS_NO_NEWLINE;
-                            }
-
-                            break;
-                        }
-                    } else if lexer.lookahead == '\n' as i32
-                        || lexer.lookahead == 0x2028
-                        || lexer.lookahead == 0x2029
+                if !scanner.line_comment.jump(lexer) {
+                    scanner.line_comment = Walk::start(lexer);
+                    while lexer.lookahead != 0
+                        && lexer.lookahead != '\n' as i32
+                        && lexer.lookahead != 0x2028
+                        && lexer.lookahead != 0x2029
                     {
-                        saw_block_newline = true;
-                        lexer.advance(true);
-                    } else {
                         lexer.advance(true);
                     }
+                    scanner.line_comment.reach(lexer);
+                }
+                *scanned_comment = true;
+                comments.comment(start, true, lexer);
+            } else if lexer.lookahead == '*' as i32 {
+                lexer.advance(true);
+                let mut closed = false;
+                if !scanner.unclosed.jump(lexer) {
+                    let mut walk = Walk::start(lexer);
+                    while lexer.lookahead != 0 {
+                        if lexer.lookahead == '*' as i32 {
+                            lexer.advance(true);
+                            if lexer.lookahead == '/' as i32 {
+                                lexer.advance(true);
+                                closed = true;
+                                break;
+                            }
+                        } else if lexer.lookahead == '\n' as i32
+                            || lexer.lookahead == 0x2028
+                            || lexer.lookahead == 0x2029
+                        {
+                            saw_block_newline = true;
+                            lexer.advance(true);
+                        } else {
+                            lexer.advance(true);
+                        }
+                    }
+                    if !closed {
+                        walk.reach(lexer);
+                        scanner.unclosed = walk;
+                    }
+                }
+                *scanned_comment |= closed;
+                comments.comment(start, closed, lexer);
+
+                if closed && lexer.lookahead != '/' as i32 && !consume {
+                    if saw_block_newline {
+                        return WS_ACCEPT;
+                    }
+                    return WS_NO_NEWLINE;
                 }
             } else {
                 return WS_REJECT;
@@ -106,24 +135,31 @@ fn scan_whitespace_and_comments(
     }
 }
 
-// scan_automatic_semicolon
-fn scan_automatic_semicolon(
+// The part of scan_automatic_semicolon up to a line break; its result if it ends before one.
+fn scan_same_line(
     lexer: &mut arborist::Lexer<'_>,
+    scanner: &mut Scanner,
     comment_condition: bool,
     scanned_comment: &mut bool,
-) -> bool {
-    lexer.result_symbol = TOK_AUTOMATIC_SEMICOLON as arborist::Symbol;
-    lexer.mark_end();
+) -> Option<bool> {
+    let known = usize::from(comment_condition);
+    // From the first comment on.
+    let mut comments: Option<Comments> = None;
 
-    loop {
+    let result = loop {
         if lexer.lookahead == 0 {
-            return true;
+            break Some(true);
         }
 
         if lexer.lookahead == '/' as i32 {
-            let result = scan_whitespace_and_comments(lexer, scanned_comment, false);
+            if comments.is_none() && scanner.same_line[known].jump(lexer, scanned_comment) {
+                return scanner.same_line[known].result;
+            }
+            let comments = comments.get_or_insert_with(|| Comments::start(lexer));
+            let result =
+                scan_whitespace_and_comments(lexer, scanner, comments, scanned_comment, false);
             if result == WS_REJECT {
-                return false;
+                break Some(false);
             }
 
             if result == WS_ACCEPT
@@ -131,33 +167,60 @@ fn scan_automatic_semicolon(
                 && lexer.lookahead != ',' as i32
                 && lexer.lookahead != '=' as i32
             {
-                return true;
+                // Not kept: a scan from after a newline in one of the comments can go on here.
+                return Some(true);
             }
         }
 
         if lexer.lookahead == '}' as i32 {
-            return true;
+            break Some(true);
         }
 
         if lexer.is_at_included_range_start() {
-            return true;
+            break Some(true);
         }
 
         if lexer.lookahead == '\n' as i32 || lexer.lookahead == 0x2028 || lexer.lookahead == 0x2029
         {
-            break;
+            break None;
         }
 
         if !iswspace(lexer.lookahead) {
-            return false;
+            break Some(false);
         }
 
         lexer.advance(true);
+    };
+
+    if let Some(comments) = comments {
+        scanner.same_line[known] = comments.end(lexer, result);
+    }
+    result
+}
+
+// scan_automatic_semicolon
+fn scan_automatic_semicolon(
+    lexer: &mut arborist::Lexer<'_>,
+    scanner: &mut Scanner,
+    comment_condition: bool,
+    scanned_comment: &mut bool,
+) -> bool {
+    lexer.result_symbol = TOK_AUTOMATIC_SEMICOLON as arborist::Symbol;
+    lexer.mark_end();
+
+    if let Some(result) = scan_same_line(lexer, scanner, comment_condition, scanned_comment) {
+        return result;
     }
 
     lexer.advance(true);
 
-    if scan_whitespace_and_comments(lexer, scanned_comment, true) == WS_REJECT {
+    if !scanner.next_lines.jump(lexer, scanned_comment) {
+        let mut comments = Comments::start(lexer);
+        let result =
+            scan_whitespace_and_comments(lexer, scanner, &mut comments, scanned_comment, true);
+        scanner.next_lines = comments.end(lexer, Some(result != WS_REJECT));
+    }
+    if scanner.next_lines.result == Some(false) {
         return false;
     }
 
@@ -321,7 +384,7 @@ fn scan_jsx_text(lexer: &mut arborist::Lexer<'_>) -> bool {
 impl Scanner {
     // tree_sitter_javascript_external_scanner_create
     pub fn new() -> Self {
-        Scanner
+        Self::default()
     }
 }
 
@@ -343,6 +406,7 @@ impl arborist::ExternalScanner for Scanner {
             let mut scanned_comment = false;
             let ret = scan_automatic_semicolon(
                 lexer,
+                self,
                 !valid_symbols[TOK_LOGICAL_OR],
                 &mut scanned_comment,
             );

@@ -1,7 +1,11 @@
 //! Port of gositter `grammars/php/scanner.go` (tree-sitter-php v0.24.2 `common/scanner.h`):
 //! state, serialize, deserialize and scan.
+//!
+//! Unlike C, the scanner keeps what it has seen of the newlines between comments (`Walk`), until
+//! the next parse. The results are those of C.
 
 use crate::cctype::{iswalnum, iswdigit, iswspace, iswxdigit};
+use crate::lex::Walk;
 use arborist::SERIALIZATION_BUFFER_SIZE;
 
 // enum TokenType.
@@ -31,6 +35,8 @@ struct Heredoc {
 pub struct Scanner {
     has_leading_whitespace: bool,
     heredocs: Vec<Heredoc>,
+    /// The newlines that `scan_whitespace` skips.
+    lines: Walk,
 }
 
 impl Scanner {
@@ -41,9 +47,13 @@ impl Scanner {
 }
 
 /// `scan_whitespace`
-fn scan_whitespace(lexer: &mut arborist::Lexer<'_>) -> bool {
+fn scan_whitespace(lexer: &mut arborist::Lexer<'_>, lines: &mut Walk) -> bool {
+    let mut seen = false;
     loop {
         while iswspace(lexer.lookahead) {
+            if lexer.lookahead == '\n' as i32 {
+                lines.pass(lexer, &mut seen);
+            }
             lexer.advance(false);
         }
 
@@ -402,7 +412,7 @@ impl arborist::ExternalScanner for Scanner {
             return true;
         }
 
-        if !scan_whitespace(lexer) {
+        if !scan_whitespace(lexer, &mut self.lines) {
             return false;
         }
 
@@ -565,6 +575,7 @@ mod tests {
         let mut got = Scanner {
             has_leading_whitespace: true,
             heredocs: vec![hd(true, word("ZZZZ"))],
+            ..Scanner::new()
         };
         got.deserialize(&b);
         assert!(
@@ -587,6 +598,7 @@ mod tests {
         let mut s = Scanner {
             has_leading_whitespace: false,
             heredocs: vec![hd(false, word("A")), hd(true, word("B"))],
+            ..Scanner::new()
         };
         s.deserialize(&[]);
         assert_eq!(
@@ -618,6 +630,7 @@ mod tests {
         let mut s = Scanner {
             has_leading_whitespace: false,
             heredocs: vec![hd(false, vec![0; 254])],
+            ..Scanner::new()
         };
         assert_eq!(ser(&s).len(), 1 + 5 + 254 * 4, "254 code points");
         s.heredocs[0].word = vec![0; 255];

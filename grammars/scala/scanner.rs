@@ -3,8 +3,12 @@
 //!
 //! The C `token_name` table, the `LOG` calls and `debug_indents` only feed
 //! debug logging and are dropped.
+//!
+//! Unlike C, the scanner keeps what some walks have seen of the source
+//! (`Walk`), until the next parse. The results are those of C.
 
 use crate::cctype::{iswalnum, iswalpha, iswspace};
+use crate::lex::Walk;
 use arborist::SERIALIZATION_BUFFER_SIZE;
 
 // enum TokenType. The index is the external token index.
@@ -81,6 +85,10 @@ pub struct Scanner {
     after_colon_eol: i16,
     statement_indent: i16,
     lambda_column: i16,
+    /// The newlines between comments at the end of a case body.
+    comment_lines: Walk,
+    /// A search for the end of a simple string that got to the end of its line.
+    unclosed: Walk,
 }
 
 impl Default for Scanner {
@@ -110,6 +118,8 @@ impl Scanner {
             after_colon_eol: 0,
             statement_indent: -1,
             lambda_column: -1,
+            comment_lines: Walk::default(),
+            unclosed: Walk::default(),
         }
     }
 }
@@ -608,18 +618,26 @@ fn check_comment_at_layout(
 
 /// With the lexer just past the `/` that opens a comment, skips that comment
 /// and any after it. Returns the column of the code that follows, or -1 at the
-/// end of the input.
-fn code_column_past_comments(lexer: &mut arborist::Lexer<'_>) -> i16 {
+/// end of the input. `lines`: the newlines between comments.
+fn code_column_past_comments(lexer: &mut arborist::Lexer<'_>, lines: &mut Walk) -> i16 {
+    let mut seen = false;
     loop {
         if lexer.lookahead == ch('*') {
+            let start = lexer.position().byte();
             advance(lexer);
             consume_block_comment_body(lexer);
+            if seen {
+                lines.except(start, lexer.position().byte() - 1);
+            }
         } else {
             while !lexer.eof() && lexer.lookahead != ch('\n') {
                 advance(lexer);
             }
         }
         while !lexer.eof() && iswspace(lexer.lookahead) {
+            if lexer.lookahead == ch('\n') {
+                lines.pass(lexer, &mut seen);
+            }
             advance(lexer);
         }
         if lexer.eof() {
@@ -1408,7 +1426,7 @@ impl Scanner {
                     if prev == -1 || (prev & CASE_BODY_FLAG) == 0 {
                         return false;
                     }
-                    let column = code_column_past_comments(lexer);
+                    let column = code_column_past_comments(lexer, &mut self.comment_lines);
                     if column != -1 && column >= prev_width {
                         return false;
                     }
@@ -2100,7 +2118,17 @@ impl Scanner {
         }
 
         if v(tok::SIMPLE_STRING_MIDDLE) {
-            return scan_string_content(lexer, false, STRING_MODE_SIMPLE);
+            // Error recovery comes here for every token.
+            if self.unclosed.jump(lexer) {
+                return false;
+            }
+            let mut walk = Walk::start(lexer);
+            let found = scan_string_content(lexer, false, STRING_MODE_SIMPLE);
+            if !found {
+                walk.reach(lexer);
+                self.unclosed = walk;
+            }
+            return found;
         }
 
         if v(tok::INTERPOLATED_STRING_MIDDLE) {
@@ -2464,6 +2492,7 @@ mod tests {
             after_colon_eol: 7,
             statement_indent: 7,
             lambda_column: 7,
+            ..Scanner::new()
         };
         got.deserialize(&b);
         assert_eq!(b, serialize(&got), "serialize after deserialize differs");
@@ -2490,6 +2519,7 @@ mod tests {
             after_colon_eol: 1,
             statement_indent: 3,
             lambda_column: -2,
+            ..Scanner::new()
         };
         let (got, b) = roundtrip(&s);
         // Seven int16 then the indents, all little-endian.
@@ -2512,6 +2542,7 @@ mod tests {
             after_colon_eol: 1,
             statement_indent: 6,
             lambda_column: 8,
+            ..Scanner::new()
         };
         s.deserialize(&[]);
         assert_eq!(s, Scanner::new());

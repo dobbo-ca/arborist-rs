@@ -1,10 +1,17 @@
 //! Port of tree-sitter-typescript v0.23.2 `common/scanner.h` (gositter `grammars/tsx/scanner.go`). The scanner has no state: C create returns NULL, serialize writes nothing and
 //! deserialize ignores its input. `scan` is ported below.
+//! Unlike C, the scanner keeps what it has seen of the comments (`Comments`), until the next
+//! parse. The results are those of C.
 
 use crate::cctype::{iswalpha, iswdigit, iswspace};
+use crate::lex::{Comments, Walk};
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct Scanner;
+pub struct Scanner {
+    comments: Comments,
+    /// The inside of a block comment without an end.
+    unclosed: Walk,
+}
 
 // enum TokenType
 const TOK_AUTOMATIC_SEMICOLON: usize = 0;
@@ -44,17 +51,24 @@ fn scan_template_chars(lexer: &mut arborist::Lexer<'_>) -> bool {
 // scan_whitespace_and_comments
 fn scan_whitespace_and_comments(
     lexer: &mut arborist::Lexer<'_>,
+    scanner: &mut Scanner,
     scanned_comment: &mut bool,
 ) -> bool {
-    loop {
+    if scanner.comments.jump(lexer, scanned_comment) {
+        return scanner.comments.result == Some(true);
+    }
+    let mut comments = Comments::start(lexer);
+    let result = loop {
         while iswspace(lexer.lookahead) {
             lexer.advance(true);
         }
 
         if lexer.lookahead == '/' as i32 {
+            let start = lexer.position().byte();
             lexer.advance(true);
 
-            if lexer.lookahead == '/' as i32 {
+            let line = lexer.lookahead == '/' as i32;
+            if line {
                 lexer.advance(true);
                 while lexer.lookahead != 0 && lexer.lookahead != '\n' as i32 {
                     lexer.advance(true);
@@ -62,29 +76,42 @@ fn scan_whitespace_and_comments(
                 *scanned_comment = true;
             } else if lexer.lookahead == '*' as i32 {
                 lexer.advance(true);
-                while lexer.lookahead != 0 {
-                    if lexer.lookahead == '*' as i32 {
-                        lexer.advance(true);
-                        if lexer.lookahead == '/' as i32 {
+                if !scanner.unclosed.jump(lexer) {
+                    let mut walk = Walk::start(lexer);
+                    let mut closed = false;
+                    while lexer.lookahead != 0 {
+                        if lexer.lookahead == '*' as i32 {
                             lexer.advance(true);
-                            break;
+                            if lexer.lookahead == '/' as i32 {
+                                lexer.advance(true);
+                                closed = true;
+                                break;
+                            }
+                        } else {
+                            lexer.advance(true);
                         }
-                    } else {
-                        lexer.advance(true);
+                    }
+                    if !closed {
+                        walk.reach(lexer);
+                        scanner.unclosed = walk;
                     }
                 }
             } else {
-                return false;
+                break false;
             }
+            comments.comment(start, line, lexer);
         } else {
-            return true;
+            break true;
         }
-    }
+    };
+    scanner.comments = comments.end(lexer, Some(result));
+    result
 }
 
 // scan_automatic_semicolon
 fn scan_automatic_semicolon(
     lexer: &mut arborist::Lexer<'_>,
+    scanner: &mut Scanner,
     valid_symbols: &[bool],
     scanned_comment: &mut bool,
 ) -> bool {
@@ -120,7 +147,7 @@ fn scan_automatic_semicolon(
 
     lexer.advance(true);
 
-    if !scan_whitespace_and_comments(lexer, scanned_comment) {
+    if !scan_whitespace_and_comments(lexer, scanner, scanned_comment) {
         return false;
     }
 
@@ -303,7 +330,7 @@ fn scan_jsx_text(lexer: &mut arborist::Lexer<'_>) -> bool {
 impl Scanner {
     // tree_sitter_tsx_external_scanner_create
     pub fn new() -> Self {
-        Scanner
+        Self::default()
     }
 }
 
@@ -325,7 +352,7 @@ impl arborist::ExternalScanner for Scanner {
             || valid_symbols[TOK_FUNCTION_SIGNATURE_AUTOMATIC_SEMICOLON]
         {
             let mut scanned_comment = false;
-            let ret = scan_automatic_semicolon(lexer, valid_symbols, &mut scanned_comment);
+            let ret = scan_automatic_semicolon(lexer, self, valid_symbols, &mut scanned_comment);
             if !ret
                 && !scanned_comment
                 && valid_symbols[TOK_TERNARY_QMARK]

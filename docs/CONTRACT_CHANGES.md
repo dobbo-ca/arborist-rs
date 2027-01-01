@@ -75,3 +75,10 @@ merged. One dated entry per change: what changed and why.
   take long. What the scanner reads there is not counted (see above).
 - No stack depth depends on the source: `parse`, `Node::parent`, `Node::child_by_field_id` and
   `Node::to_sexp` ran out of stack on deep trees, which aborts the process.
+
+## 2027-01-01: `Lexer::mark_start`
+
+- `Lexer::mark_start(&mut self)`: the token starts here, as `advance(true)` leaves it. `skip_to` is
+  `advance(false)` repeated and does not move the start of the token.
+- Why: the JavaScript and TypeScript scanners jump over comments that they have seen, and a `?`
+  after them can be a token.

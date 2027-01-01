@@ -1,8 +1,13 @@
 //! Port of tree-sitter-sql 0.3.11 `src/scanner.c` (PyPI sdist): dollar-quoted strings. The state
 //! is the open tag, for example `$body$`.
+//!
+//! Unlike C, the scanner keeps the tags that a string without an end has shown, until `reset`.
+//! The results are those of C.
+
+use std::collections::HashMap;
 
 use crate::cctype::iswspace;
-use arborist::{ExternalScanner, Lexer, SERIALIZATION_BUFFER_SIZE};
+use arborist::{ExternalScanner, Lexer, LexerPosition, SERIALIZATION_BUFFER_SIZE};
 
 // enum TokenType; the index is the external token index.
 const START_TAG: u16 = 0;
@@ -12,6 +17,32 @@ const DOLLAR_QUOTED_STRING: u16 = 2;
 #[derive(Default)]
 struct Scanner {
     start_tag: Option<Vec<u8>>,
+    /// The last two: a tag takes both its `$`, so in `$1,$2,$3` the tags of one search lie
+    /// between those of the next one.
+    unclosed: [Option<Unclosed>; 2],
+}
+
+/// A search for the end of a string that got to the end of input, at `eof`. It began at `from`.
+struct Unclosed {
+    from: u32,
+    eof: LexerPosition,
+    /// The first byte of each tag, and the one after it.
+    tags: Vec<(u32, u32)>,
+    /// Where each tag is the last time.
+    last: HashMap<Vec<u8>, u32>,
+}
+
+impl Unclosed {
+    /// Goes to the end if a search for `tag` from here sees the same tags, and no `tag`.
+    fn jump(&self, lexer: &mut Lexer<'_>, tag: &[u8]) -> bool {
+        let at = lexer.position().byte();
+        let before = self.tags.partition_point(|&(start, _)| start < at);
+        let in_tag = before > 0 && at < self.tags[before - 1].1;
+        at >= self.from
+            && !in_tag
+            && self.last.get(tag).is_none_or(|&last| last < at)
+            && lexer.skip_to(self.eof)
+    }
 }
 
 fn skip_space(lexer: &mut Lexer<'_>) {
@@ -74,10 +105,25 @@ impl ExternalScanner for Scanner {
             if self.start_tag.as_ref() == Some(&tag) {
                 return false;
             }
+            if self.unclosed.iter().flatten().any(|u| u.jump(lexer, &tag)) {
+                return false;
+            }
+            let from = lexer.position().byte();
+            let mut tags = Vec::new();
+            let mut last = HashMap::new();
             loop {
                 if lexer.eof() {
+                    let eof = lexer.position();
+                    self.unclosed.swap(0, 1);
+                    self.unclosed[0] = Some(Unclosed {
+                        from,
+                        eof,
+                        tags,
+                        last,
+                    });
                     return false;
                 }
+                let start = lexer.position().byte();
                 match scan_tag(lexer) {
                     None => lexer.advance(false),
                     Some(end) if end == tag => {
@@ -85,7 +131,10 @@ impl ExternalScanner for Scanner {
                         lexer.result_symbol = DOLLAR_QUOTED_STRING;
                         return true;
                     }
-                    Some(_) => {}
+                    Some(other) => {
+                        tags.push((start, lexer.position().byte()));
+                        last.insert(other, start);
+                    }
                 }
             }
         }
@@ -116,6 +165,8 @@ impl ExternalScanner for Scanner {
 
     fn reset(&mut self) -> bool {
         self.start_tag = None;
+        // The next parse can have another source.
+        self.unclosed = [None, None];
         true
     }
 }

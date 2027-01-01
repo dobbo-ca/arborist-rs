@@ -347,6 +347,12 @@ impl Lexer<'_> {
         true
     }
 
+    /// The token starts here, as `advance(true)` leaves it. After a `skip_to` over a walk of such
+    /// calls.
+    pub fn mark_start(&mut self) {
+        self.state.token_start_position = self.state.current_position;
+    }
+
     /// ts_lexer__mark_end
     pub fn mark_end(&mut self) {
         // The included range boundary case needs a range index above 0: dead here.
