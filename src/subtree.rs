@@ -10,6 +10,7 @@
 //! that a reset truncates and keeps, shrunk by the gositter rule.
 
 use crate::length::{Length, length_add};
+use crate::stack::shrink_slab;
 use crate::{Language, Point, SYMBOL_END, SYMBOL_ERROR, SYMBOL_ERROR_REPEAT, StateId, Symbol};
 use std::sync::atomic::Ordering;
 
@@ -180,6 +181,15 @@ const INITIAL_CHILDREN: usize = 4096;
 /// rule.
 const SHRINK_FREE_TREES: usize = 1 << 20;
 
+/// The same for the slab of the external scanner states, in bytes.
+const SHRINK_EXT: usize = 1 << 20;
+
+/// C keeps a scanner state of up to this many bytes inside the token.
+const EXT_STATE_INLINE: usize = 24;
+
+/// Entries of `SubtreePool::ext_offsets`, once there are any.
+const EXT_OFFSETS: usize = 1 << 12;
+
 /// SubtreePool, and the arenas behind every subtree of one parser. Slabs are reset, not
 /// freed, between parses.
 pub(crate) struct SubtreePool {
@@ -193,6 +203,10 @@ pub(crate) struct SubtreePool {
     pub(crate) children: Vec<Subtree>,
     /// External scanner states.
     pub(crate) ext: Vec<u8>,
+    /// Offsets in `ext` of states above EXT_STATE_INLINE bytes, by a hash of the state.
+    pub(crate) ext_offsets: Vec<u32>,
+    /// A state did not fit in `ext`: the parse has to stop.
+    pub(crate) ext_full: bool,
     /// tree_stack
     pub(crate) tree_stack: Vec<Subtree>,
 
@@ -267,6 +281,8 @@ impl Default for SubtreePool {
             free_trees: Vec::new(),
             children: Vec::new(),
             ext: Vec::new(),
+            ext_offsets: Vec::new(),
+            ext_full: false,
             tree_stack: Vec::new(),
             free_blocks: [0; CHILD_CLASS_COUNT as usize],
             free_lists: [0; 3],
@@ -310,6 +326,9 @@ impl SubtreePool {
         self.heap.truncate(KEPT_HEAP_CHUNKS);
         // len 1: nothing was parsed since the last reset
         let n = self.children.len();
+        if n > 1 && shrink_slab(self.ext.capacity(), self.ext.len(), SHRINK_EXT) {
+            self.ext = Vec::new();
+        }
         if n > 1 && self.children.capacity() > SHRINK_CHILDREN && n < self.children.capacity() / 8 {
             self.new_children();
         } else {
@@ -324,6 +343,7 @@ impl SubtreePool {
         self.resume.child_count = 0;
         self.free_trees.clear();
         self.ext.clear();
+        self.ext_full = false;
         self.tree_stack.clear();
     }
 
@@ -362,16 +382,59 @@ impl SubtreePool {
         self.free_trees.push(i);
     }
 
-    /// ts_subtree_external_scanner_state. Empty for anything but an external token leaf.
-    pub(crate) fn external_scanner_state(&self, s: Subtree) -> &[u8] {
+    /// ts_external_scanner_state_init: keeps `state` in `ext` and returns its offset, or `None`
+    /// if the slab would pass 2^32 bytes. C makes a copy per token. A long state (the limit is
+    /// 1 KB) that is there already is not added again: a token that changes the state is often
+    /// undone by the next one.
+    pub(crate) fn add_external_scanner_state(&mut self, state: &[u8]) -> Option<u32> {
+        let n = state.len();
+        let mut slot = None;
+        if n > EXT_STATE_INLINE {
+            // Most states are stacks, so two of them differ in length or at an end.
+            let word = |at: usize| u64::from_le_bytes(*state[at..].first_chunk().unwrap());
+            let hash = (word(0).wrapping_add(word(n - 8).rotate_left(32)) ^ n as u64)
+                .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                >> 52;
+            self.ext_offsets.resize(EXT_OFFSETS, 0);
+            let known = &mut self.ext_offsets[hash as usize % EXT_OFFSETS];
+            // The offset can be of another state, or from an earlier parse.
+            if let Some(bytes) = self.ext.get(*known as usize..)
+                && bytes.starts_with(state)
+            {
+                return Some(*known);
+            }
+            slot = Some(known);
+        }
+        if self.ext.len() + n > u32::MAX as usize {
+            return None;
+        }
+        let off = self.ext.len() as u32;
+        self.ext.extend_from_slice(state);
+        if let Some(slot) = slot {
+            *slot = off;
+        }
+        Some(off)
+    }
+
+    /// Where the state of ts_subtree_external_scanner_state is in `ext`: (offset, length).
+    pub(crate) fn ext_range(&self, s: Subtree) -> (u32, u32) {
         if s != NULL_SUBTREE && !s.is_inline() {
             let h = self.ptr(s);
             if h.flags & F_HAS_EXTERNAL_TOKENS != 0 && h.child_count == 0 {
-                let (off, n) = h.ext();
-                return &self.ext[off as usize..off as usize + n as usize];
+                return h.ext();
             }
         }
-        &[]
+        (0, 0)
+    }
+
+    /// The state at a range of ext_range.
+    pub(crate) fn ext_bytes(&self, (off, n): (u32, u32)) -> &[u8] {
+        &self.ext[off as usize..off as usize + n as usize]
+    }
+
+    /// ts_subtree_external_scanner_state. Empty for anything but an external token leaf.
+    pub(crate) fn external_scanner_state(&self, s: Subtree) -> &[u8] {
+        self.ext_bytes(self.ext_range(s))
     }
 
     /// ts_subtree_external_scanner_state_eq

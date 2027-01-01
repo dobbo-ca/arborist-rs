@@ -1251,3 +1251,15 @@ fn halted_versions_time() {
         assert!(fast, "over 5 s three times");
     });
 }
+
+// A valid source with a scanner state of about 1 KB, which changes at every token of the empty
+// strings. The tokens alternate between two states, so the states must not take a multiple of
+// the source (7 MB of this source filled the slab of 2^32 bytes, and parse panicked).
+#[test]
+fn external_states_memory() {
+    let src = "\"#{".repeat(200) + &"\"\" ".repeat(30_000) + &"}\"".repeat(200);
+    let mut p = parser(grammar("ruby"));
+    assert!(!p.parse(src.as_bytes()).unwrap().root_node().has_error());
+    let (n, max) = (p.ext_slab_cap(), 64 * src.len());
+    assert!(n < max, "{n} bytes of states for {} of source", src.len());
+}

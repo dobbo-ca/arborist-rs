@@ -12,10 +12,9 @@ use crate::length::{Length, length_sub};
 use crate::lexer::LexerState;
 use crate::stack::{STACK_VERSION_NONE, Stack, StackVersion};
 use crate::subtree::{
-    ERR_SLAB_FULL, ERROR_COST_PER_SKIPPED_CHAR, ERROR_COST_PER_SKIPPED_LINE,
-    ERROR_COST_PER_SKIPPED_TREE, ERROR_STATE, F_EXTRA, F_FRAGILE_LEFT, F_FRAGILE_RIGHT,
-    F_HAS_EXTERNAL_SCANNER_STATE_CHANGE, F_HAS_REPEAT, NULL_SUBTREE, Subtree, SubtreeArray,
-    SubtreeHeap, TREE_STATE_NONE,
+    ERROR_COST_PER_SKIPPED_CHAR, ERROR_COST_PER_SKIPPED_LINE, ERROR_COST_PER_SKIPPED_TREE,
+    ERROR_STATE, F_EXTRA, F_FRAGILE_LEFT, F_FRAGILE_RIGHT, F_HAS_EXTERNAL_SCANNER_STATE_CHANGE,
+    F_HAS_REPEAT, NULL_SUBTREE, Subtree, SubtreeArray, SubtreeHeap, TREE_STATE_NONE,
 };
 use crate::{
     ExternalScanner, Language, Lexer, LogType, Logger, MIN_COMPATIBLE_LANGUAGE_VERSION,
@@ -814,12 +813,10 @@ impl Parser {
                     let (off, len) = sp.ptr(external_token).ext();
                     sp.ptr_mut(result).set_ext(off, len);
                 } else {
-                    if sp.ext.len() + n > u32::MAX as usize {
-                        panic!("{ERR_SLAB_FULL}");
+                    match sp.add_external_scanner_state(state) {
+                        Some(off) => sp.ptr_mut(result).set_ext(off, n as u32),
+                        None => sp.ext_full = true,
                     }
-                    let off = sp.ext.len() as u32;
-                    sp.ptr_mut(result).set_ext(off, n as u32);
-                    sp.ext.extend_from_slice(state);
                 }
                 // In C the state shares a union with the node fields, and
                 // ts_subtree_repeat_depth reads repeat_depth from it unchecked: bytes 16
@@ -2484,6 +2481,7 @@ impl Parser {
                         stalled = stalled.wrapping_add(1);
                     }
                     if stalled > max_stall
+                        || self.tree.pool.ext_full
                         || work.saturating_add(
                             self.tree.pool.visits.saturating_sub(FREE_VISITS) / VISITS_PER_WORK,
                         ) > max_work

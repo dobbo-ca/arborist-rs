@@ -451,3 +451,29 @@ fn subtree_repeat_depth_of_leaves() {
         "scanner state range of a leaf"
     );
 }
+
+/// A long scanner state is kept once. A state that does not fit in the slab is refused, and a
+/// reset drops a large slab once a parse has used a small part of it.
+#[test]
+fn external_scanner_state_slab() {
+    let mut sp = SubtreePool::default();
+    sp.reset();
+    let (a, b) = ([1u8; 100], [2u8; 100]);
+    let first = sp.add_external_scanner_state(&a);
+    assert_eq!(first, Some(0));
+    assert_eq!(sp.add_external_scanner_state(&b), Some(100));
+    assert_eq!(sp.add_external_scanner_state(&a), first);
+    assert_eq!(sp.ext.len(), 200);
+
+    // Zero pages that nothing touches.
+    sp.ext = vec![0; u32::MAX as usize - 99];
+    assert_eq!(sp.add_external_scanner_state(&[3; 100]), None);
+
+    sp.ext.truncate(200);
+    sp.reset();
+    assert!(sp.ext.capacity() > 1 << 20, "nothing parsed: kept");
+    sp.room(1);
+    sp.bump_children(1, 1);
+    sp.reset();
+    assert_eq!(sp.ext.capacity(), 0);
+}
