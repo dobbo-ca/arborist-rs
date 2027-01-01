@@ -31,6 +31,8 @@ const MAX_VERSION_COUNT_OVERFLOW: u32 = 4;
 const MAX_SUMMARY_DEPTH: u32 = 16;
 /// MAX_COST_DIFFERENCE
 const MAX_COST_DIFFERENCE: u32 = 18 * ERROR_COST_PER_SKIPPED_TREE;
+/// The longest source: positions are 32 bits, and the lexer looks up to 5 bytes past the end.
+const MAX_SOURCE_LEN: usize = u32::MAX as usize - 5;
 /// sizeof(debug_buffer)
 const DEBUG_BUFFER_SIZE: usize = SERIALIZATION_BUFFER_SIZE;
 
@@ -2480,7 +2482,8 @@ impl Parser {
     }
 
     /// ts_parser_parse with no old tree and UTF-8 input, under `Limits::default()`. `None` if
-    /// no language is set or the limits stop the parse.
+    /// no language is set, the limits stop the parse, `src` is longer than 2^32 - 6 bytes, or
+    /// the states of the external scanner take more than 2^32 bytes.
     ///
     /// The tree and its nodes borrow the parser until its next parse, so a node held across
     /// a second parse does not compile (`tree_does_not_outlive_parse`):
@@ -2511,13 +2514,16 @@ impl Parser {
         self.parse_with(src, &limits)
     }
 
-    /// `parse` under `limits`: `None` once one of them stops the parse, and the parser is
+    /// `parse` under `limits`: `None` also once one of them stops the parse, and the parser is
     /// then reset. Apart from `cancel`, where a parse stops depends only on the language and
     /// `src`.
     pub fn parse_with(&mut self, src: &[u8], limits: &Limits<'_>) -> Option<&Tree> {
         self.last_work = 0;
         self.tree.pool.visits = 0;
         self.language?;
+        if src.len() > MAX_SOURCE_LEN {
+            return None;
+        }
         let max_stall = if limits.max_stall == 0 {
             u32::MAX
         } else {

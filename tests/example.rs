@@ -44,3 +44,15 @@ fn example_python() {
 "
     );
 }
+
+// Positions are 32 bits. A source past that must not parse as its first `len % 2^32` bytes,
+// here `[]` of 4 GiB of NUL (zero pages that nothing touches: no memory).
+#[cfg(target_pointer_width = "64")]
+#[test]
+fn source_over_4_gib_is_not_cut() {
+    let mut src = vec![0u8; (1 << 32) + 2];
+    src[..2].copy_from_slice(b"[]");
+    let mut p = arborist::Parser::new();
+    p.set_language(arborist_grammars::json::language()).unwrap();
+    assert!(p.parse(&src).is_none());
+}

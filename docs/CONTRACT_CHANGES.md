@@ -58,3 +58,17 @@ merged. One dated entry per change: what changed and why.
   stop error recovery (80 KB of `! )` in C: minutes). C tree-sitter does the same work.
 - Not counted: what a lexer or external scanner reads again (a single token), and the parse that
   finishes under the cap, which is as slow as before.
+
+## 2027-01-01: `parse` returns `None` for a source it cannot index; skips over an error count as work
+
+- `parse`, `parse_with` and `parse_budget` return `None` for a source longer than 2^32 - 6 bytes.
+  Positions are 32 bits, and such a source parsed as its first `len % 2^32` bytes, or never
+  ended.
+- They also return `None`, where they panicked, when the states of the external scanner do not
+  fit in 2^32 bytes. A state above 24 bytes that was added shortly before is not added again, so
+  that takes far longer sources.
+- `Limits::work_per_byte` also counts the steps of a skip over an error, and the nodes two stack
+  versions have to merge. A skip that comes to a place where an earlier one has been ends where
+  that one did, so the steps do not grow with the square of a line any more.
+- No stack depth depends on the source: `parse`, `Node::parent`, `Node::child_by_field_id` and
+  `Node::to_sexp` ran out of stack on deep trees, which aborts the process.
