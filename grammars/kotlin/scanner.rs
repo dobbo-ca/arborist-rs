@@ -1,11 +1,18 @@
 //! Port of tree-sitter-kotlin v1.1.0 `src/scanner.c` (gositter `grammars/kotlin/scanner.go`). The scanner has no state: C create returns NULL, serialize writes nothing and
 //! deserialize ignores its input. `scan` is ported below.
+//! Unlike C, the scanner keeps what some walks have seen of the source (`Walk`), until the next
+//! parse. The results are those of C.
 
 use crate::cctype::{iswalnum, iswalpha, iswdigit, iswspace};
-use crate::lex::{advance_in, ascii_except};
+use crate::lex::{Walk, advance_in, ascii_except};
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct Scanner;
+pub struct Scanner {
+    /// The inside of a block comment without an end.
+    comment: Walk,
+    /// The parameters after `set(`, up to the `)`.
+    set: Walk,
+}
 
 // enum TokenType
 const TOK_SEMI: usize = 0;
@@ -133,7 +140,11 @@ const ENTRY_RETURN: usize = 4; // the block returned ret
 
 // The `if (valid_symbols[SEMI] || valid_symbols[CLASS_MEMBER_SEMI])` block of
 // tree_sitter_kotlin_external_scanner_scan.
-fn scan_semi(lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> (usize, bool) {
+fn scan_semi(
+    lexer: &mut arborist::Lexer<'_>,
+    valid_symbols: &[bool],
+    set: &mut Walk,
+) -> (usize, bool) {
     if valid_symbols[TOK_SEMI] {
         lexer.result_symbol = TOK_SEMI as arborist::Symbol;
     } else {
@@ -310,8 +321,13 @@ fn scan_semi(lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> (usize,
                     // If `set` was found and the keyword is not valid, return a semi since it's being used as an identifier
                     if lexer.lookahead == '(' as i32 && valid_symbols[TOK_SET] {
                         // skip until the closing parenthesis
-                        while lexer.lookahead != ')' as i32 && !lexer.eof() {
-                            lexer.advance(true);
+                        if !set.jump(lexer) {
+                            let mut walk = Walk::start(lexer);
+                            while lexer.lookahead != ')' as i32 && !lexer.eof() {
+                                lexer.advance(true);
+                            }
+                            walk.reach(lexer);
+                            *set = walk;
                         }
                         lexer.advance(true);
 
@@ -388,7 +404,7 @@ fn scan_semi(lexer: &mut arborist::Lexer<'_>, valid_symbols: &[bool]) -> (usize,
 impl Scanner {
     // tree_sitter_kotlin_external_scanner_create
     pub fn new() -> Self {
-        Scanner
+        Self::default()
     }
 }
 
@@ -435,7 +451,7 @@ impl arborist::ExternalScanner for Scanner {
         let mut entry = ENTRY_START;
         if valid_symbols[TOK_SEMI] || valid_symbols[TOK_CLASS_MEMBER_SEMI] {
             let ret;
-            (entry, ret) = scan_semi(lexer, valid_symbols);
+            (entry, ret) = scan_semi(lexer, valid_symbols, &mut self.set);
             if entry == ENTRY_RETURN {
                 return ret;
             }
@@ -507,16 +523,27 @@ impl arborist::ExternalScanner for Scanner {
             }
             lexer.advance(false);
 
+            if self.comment.jump(lexer) {
+                return false;
+            }
+            let mut walk = Walk::start(lexer);
+            // Where the nested comments that are open begin.
+            let mut open = Vec::new();
             let mut after_star = false;
             let mut nesting_depth = 1u32;
             loop {
                 match char::from_u32(lexer.lookahead as u32) {
-                    Some('\0') => return false,
+                    Some('\0') => {
+                        walk.reach(lexer);
+                        self.comment = walk;
+                        return false;
+                    }
                     Some('*') => {
                         lexer.advance(false);
                         after_star = true;
                     }
                     Some('/') => {
+                        let at = lexer.position().byte();
                         if after_star {
                             lexer.advance(false);
                             after_star = false;
@@ -526,10 +553,15 @@ impl arborist::ExternalScanner for Scanner {
                                 lexer.mark_end();
                                 return true;
                             }
+                            // From the inside of the comment that ends here, this ends the walk.
+                            if let Some(start) = open.pop() {
+                                walk.except(start + 1, at);
+                            }
                         } else {
                             lexer.advance(false);
                             after_star = false;
                             if lexer.lookahead == '*' as i32 {
+                                open.push(at);
                                 nesting_depth += 1;
                                 lexer.advance(false);
                             }

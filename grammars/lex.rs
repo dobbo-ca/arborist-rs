@@ -97,6 +97,150 @@ pub(crate) fn advance_in(l: &mut arborist::Lexer<'_>, set: &'static [bool; 256],
     }
 }
 
+/// What a scanner remembers, until the next parse, of a walk over the source, so that it does
+/// not take the same walk again from every later position: C does, which takes quadratic time.
+/// A walk from any place in `from..=end`, but those in `except`, passes `end`.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Walk {
+    from: u32,
+    /// `None` before the first walk.
+    end: Option<arborist::LexerPosition>,
+    /// Ranges of bytes, both ends in, sorted and apart.
+    except: Vec<(u32, u32)>,
+}
+
+impl Walk {
+    /// A walk that begins here.
+    pub(crate) fn start(l: &arborist::Lexer<'_>) -> Self {
+        Walk {
+            from: l.position().byte(),
+            end: Some(l.position()),
+            except: Vec::new(),
+        }
+    }
+
+    /// The walk got here.
+    pub(crate) fn reach(&mut self, l: &arborist::Lexer<'_>) {
+        self.end = Some(l.position());
+    }
+
+    /// Where the walk began.
+    pub(crate) fn from(&self) -> u32 {
+        self.from
+    }
+
+    /// A walk from a byte in `first..=last` can take another way. `last` must not be before
+    /// that of an earlier call.
+    pub(crate) fn except(&mut self, mut first: u32, last: u32) {
+        while let Some(&(f, l)) = self.except.last()
+            && l + 1 >= first
+        {
+            first = first.min(f);
+            self.except.pop();
+        }
+        self.except.push((first, last));
+    }
+
+    /// Goes to the end if this walk gets there from here. Never with a logger, which gets a
+    /// message for each character.
+    pub(crate) fn jump(&self, l: &mut arborist::Lexer<'_>) -> bool {
+        let at = l.position().byte();
+        let Some(end) = self.end else { return false };
+        let next = self.except.partition_point(|&(_, last)| last < at);
+        (self.from..=end.byte()).contains(&at)
+            && self.except.get(next).is_none_or(|&(first, _)| at < first)
+            && l.skip_to(end)
+    }
+
+    /// The lexer is at a place where what follows does not depend on how it got there. The
+    /// first time in a scan (`seen` is false) it goes to the last such place, if this walk has
+    /// been here (the result), or else the walk begins here.
+    pub(crate) fn pass(&mut self, l: &mut arborist::Lexer<'_>, seen: &mut bool) -> bool {
+        let first = !std::mem::replace(seen, true);
+        let jumped = first && self.jump(l);
+        if first && !jumped {
+            *self = Walk::start(l);
+        }
+        self.reach(l);
+        jumped
+    }
+}
+
+/// `LexerPosition` has no `Eq`: one source has one position for a byte.
+impl PartialEq for Walk {
+    fn eq(&self, other: &Self) -> bool {
+        let key = |w: &Self| (w.from, w.end.map(|p| p.byte()));
+        key(self) == key(other) && self.except == other.except
+    }
+}
+
+impl Eq for Walk {}
+
+/// Walks that found no end, by what they looked for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Walks<K>(Vec<(K, Walk)>);
+
+impl<K> Default for Walks<K> {
+    fn default() -> Self {
+        Walks(Vec::new())
+    }
+}
+
+impl<K: PartialEq> Walks<K> {
+    /// `Walk::jump` of the last walk for `key`.
+    pub(crate) fn jump(&self, key: &K, l: &mut arborist::Lexer<'_>) -> bool {
+        self.0.iter().any(|(k, walk)| k == key && walk.jump(l))
+    }
+
+    /// `walk`, for `key`, ended here.
+    pub(crate) fn keep(&mut self, key: K, mut walk: Walk, l: &arborist::Lexer<'_>) {
+        walk.reach(l);
+        self.0.retain(|(k, _)| *k != key);
+        self.0.push((key, walk));
+    }
+}
+
+/// What the comment skipping before an automatic semicolon remembers (JavaScript, TypeScript).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Comments {
+    /// The newlines between comments.
+    lines: Walk,
+    /// Where the last comment of `lines` that `scanned_comment` tells of ends.
+    last: u32,
+    /// The inside of a block comment without an end.
+    pub(crate) unclosed: Walk,
+}
+
+impl Comments {
+    /// At a newline between comments: goes to the last one that is known. `seen`: not the
+    /// first one of this scan.
+    pub(crate) fn newline(
+        &mut self,
+        l: &mut arborist::Lexer<'_>,
+        seen: &mut bool,
+        scanned_comment: &mut bool,
+    ) {
+        let (at, first) = (l.position().byte(), !*seen);
+        if self.lines.pass(l, seen) {
+            *scanned_comment |= self.last > at;
+        } else if first {
+            self.last = 0;
+        }
+    }
+
+    /// A comment that `scanned_comment` tells of ends here.
+    pub(crate) fn comment(&mut self, l: &arborist::Lexer<'_>) {
+        self.last = l.position().byte();
+    }
+
+    /// The block comment from `start` ends here; a newline in it is not between comments.
+    pub(crate) fn block(&mut self, start: u32, seen: bool, l: &arborist::Lexer<'_>) {
+        if seen {
+            self.lines.except(start, l.position().byte() - 1);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

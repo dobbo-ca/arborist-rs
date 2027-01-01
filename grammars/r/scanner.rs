@@ -1,10 +1,13 @@
 //! Port of tree-sitter-r `src/scanner.c` at 0e6ef774 (copyright tree-sitter-r authors, MIT:
 //! `LICENSE`): the zero-width start of the program, newlines and `else` by the open bracket scope,
 //! `;`, brackets and raw strings. The state is the stack of open scopes.
+//! Unlike C, the scanner keeps what raw strings without an end have shown of the source (`Walk`),
+//! until `reset`. The results are those of C.
 
 use arborist::{ExternalScanner, Lexer, SERIALIZATION_BUFFER_SIZE};
 
 use crate::cctype::iswspace;
+use crate::lex::{Walk, Walks};
 
 // enum TokenType; the index is the external token index.
 const START: usize = 0;
@@ -76,7 +79,10 @@ fn scan_else_with_leading_newlines(lexer: &mut Lexer<'_>) -> bool {
 
 /// `r"-(...)-"`. C keeps the quote and the bracket in a `char`, so a code point counts by its low
 /// byte there.
-fn scan_raw_string_literal(lexer: &mut Lexer<'_>) -> bool {
+fn scan_raw_string_literal(
+    lexer: &mut Lexer<'_>,
+    unclosed: &mut Walks<(u8, u32, u8)>,
+) -> bool {
     lexer.mark_end();
     lexer.advance(false);
 
@@ -100,6 +106,11 @@ fn scan_raw_string_literal(lexer: &mut Lexer<'_>) -> bool {
     };
     lexer.advance(false);
 
+    let end = (close, hyphens, quote);
+    if unclosed.jump(&end, lexer) {
+        return false;
+    }
+    let walk = Walk::start(lexer);
     while !lexer.eof() {
         if !at(lexer, close) {
             lexer.advance(false);
@@ -118,6 +129,7 @@ fn scan_raw_string_literal(lexer: &mut Lexer<'_>) -> bool {
         lexer.advance(false);
         return accept(lexer, RAW_STRING_LITERAL);
     }
+    unclosed.keep(end, walk, lexer);
     false
 }
 
@@ -125,6 +137,8 @@ fn scan_raw_string_literal(lexer: &mut Lexer<'_>) -> bool {
 struct Scanner {
     /// At most `SERIALIZATION_BUFFER_SIZE` scopes.
     stack: Vec<u8>,
+    /// Searches for the end of a raw string: the bracket, the hyphens and the quote.
+    unclosed: Walks<(u8, u32, u8)>,
 }
 
 impl Scanner {
@@ -211,7 +225,7 @@ impl ExternalScanner for Scanner {
         } else if valid_symbols[CLOSE_BRACKET2] && at(lexer, b']') && self.peek() == BRACKET2 {
             self.close_bracket2(lexer)
         } else if valid_symbols[RAW_STRING_LITERAL] && (at(lexer, b'r') || at(lexer, b'R')) {
-            scan_raw_string_literal(lexer)
+            scan_raw_string_literal(lexer, &mut self.unclosed)
         } else if valid_symbols[ELSE] && at(lexer, b'e') {
             scan_else(lexer)
         } else if valid_symbols[ELSE] && self.peek() == BRACE && at(lexer, b'\n') {
@@ -236,6 +250,8 @@ impl ExternalScanner for Scanner {
 
     fn reset(&mut self) -> bool {
         self.stack.clear();
+        // The next parse can have another source.
+        self.unclosed = Walks::default();
         true
     }
 }

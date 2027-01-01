@@ -1,7 +1,10 @@
 //! Port of gositter `grammars/python/scanner.go` (tree-sitter-python v0.25.0 `src/scanner.c`): the
 //! scanner state, `serialize`, `deserialize`, `reset` and `scan`.
+//!
+//! Unlike C, the scanner keeps what some walks have seen of the source (`Walk`), until `reset`.
+//! The results are those of C.
 
-use crate::lex::{advance_in, ascii_except};
+use crate::lex::{Walk, advance_in, ascii_except};
 use arborist::{ExternalScanner, Lexer, Symbol};
 
 /// enum TokenType. The scanner's own order; it is not the order of the grammar's externals for the
@@ -56,6 +59,10 @@ pub struct Scanner {
     indents: Vec<u16>,
     delimiters: Vec<u8>,
     inside_interpolated_string: bool,
+    /// The newlines after a comment, up to the next code.
+    comment_lines: Walk,
+    /// The backslashes of a run of line continuations.
+    continuations: Walk,
 }
 
 impl Default for Scanner {
@@ -70,6 +77,8 @@ impl Scanner {
             indents: Vec::new(),
             delimiters: Vec::new(),
             inside_interpolated_string: false,
+            comment_lines: Walk::default(),
+            continuations: Walk::default(),
         };
         s.deserialize(&[]);
         s
@@ -78,6 +87,9 @@ impl Scanner {
     /// The state `new` returns, with the buffers kept.
     pub fn reset(&mut self) {
         self.inside_interpolated_string = false;
+        // The next parse can have another source.
+        self.comment_lines = Walk::default();
+        self.continuations = Walk::default();
         self.deserialize(&[]);
     }
 }
@@ -215,8 +227,14 @@ impl arborist::ExternalScanner for Scanner {
         let mut found_end_of_line = false;
         let mut indent_length: u16 = 0; // wraps at 65536 as in C
         let mut first_comment_indent_length: i32 = -1;
+        // After a newline that follows a comment, or a `\` with no end of line yet, the rest of
+        // the walk depends on nothing before it.
+        let (mut seen_line, mut seen_continuation) = (false, false);
         loop {
             if l.lookahead == b'\n' as i32 {
+                if first_comment_indent_length != -1 {
+                    self.comment_lines.pass(l, &mut seen_line);
+                }
                 found_end_of_line = true;
                 indent_length = 0;
                 l.advance(true);
@@ -246,9 +264,15 @@ impl arborist::ExternalScanner for Scanner {
                 while l.lookahead != 0 && l.lookahead != b'\n' as i32 {
                     advance_in(l, &COMMENT_RUN, true);
                 }
+                if l.lookahead == b'\n' as i32 {
+                    self.comment_lines.pass(l, &mut seen_line);
+                }
                 l.advance(true);
                 indent_length = 0;
             } else if l.lookahead == b'\\' as i32 {
+                if !found_end_of_line {
+                    self.continuations.pass(l, &mut seen_continuation);
+                }
                 l.advance(true);
                 if l.lookahead == b'\r' as i32 {
                     l.advance(true);
@@ -443,6 +467,7 @@ mod tests {
             indents: vec![9, 9],
             delimiters: vec![0xFF],
             inside_interpolated_string: true,
+            ..Scanner::new()
         };
         got.deserialize(&b);
         let b2 = serialize(&got);
@@ -481,6 +506,7 @@ mod tests {
             indents: vec![0, 4],
             delimiters: vec![1],
             inside_interpolated_string: true,
+            ..Scanner::new()
         };
         s.deserialize(&[]);
         assert!(s.indents == [0] && s.delimiters.is_empty(), "state = {s:?}");
@@ -541,6 +567,7 @@ mod tests {
             indents: vec![0, 4, 8],
             delimiters: vec![FLAG_DOUBLE_QUOTE | FLAG_FORMAT, FLAG_SINGLE_QUOTE],
             inside_interpolated_string: true,
+            ..Scanner::new()
         };
         check_reset(&mut s, "hand-made");
     }

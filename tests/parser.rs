@@ -1215,3 +1215,359 @@ fn kotlin_annotation_at_end_of_input() {
         parses_in_time("kotlin", "", src, src.len(), "");
     }
 }
+
+// The scanners below read the same text again from every later place that they were called at:
+// the rest of the file after an opener without an end, or a run of comments or blank lines. Each
+// of these took from 10 s to minutes.
+
+#[test]
+fn bash_rescan_time() {
+    // In error recovery, for an expansion word.
+    parses_in_time("bash", "", "|{", 1 << 18, "");
+    parses_in_time("bash", "", "|(", 1 << 18, "");
+    parses_in_time("bash", "", "[[ a =~ ( [] ()\n", 1 << 18, "");
+    parses_in_time("bash", "", "${a#(", 1 << 17, "");
+}
+
+#[test]
+fn scala_rescan_time() {
+    let case = "object A {\n  def f(x: Int) = x match\n    case 1 =>\n      a\n";
+    parses_in_time("scala", case, "// c\n", 1 << 18, "      b\n}\n");
+    parses_in_time("scala", "", "]<", 1 << 18, "");
+}
+
+#[test]
+fn swift_rescan_time() {
+    for unit in ["a /* b\n", "a /* /*b*/\n", "#", "a ##\"b\n"] {
+        parses_in_time("swift", "", unit, 1 << 18, "");
+    }
+}
+
+#[test]
+fn kotlin_rescan_time() {
+    parses_in_time("kotlin", "", "/* a\n", 1 << 18, "");
+    let class = "class A {\n var x = 1\n";
+    parses_in_time("kotlin", class, " set(a\n", 1 << 17, "");
+}
+
+#[test]
+fn ruby_rescan_time() {
+    parses_in_time("ruby", "", "x = %q(\n", 1 << 18, "");
+    parses_in_time("ruby", "", "x = %q( () \n", 1 << 18, "");
+}
+
+#[test]
+fn julia_rescan_time() {
+    parses_in_time("julia", "", "'&\n", 8_000, "");
+    parses_in_time("julia", "", "#= a\n", 1 << 16, "");
+}
+
+#[test]
+fn python_rescan_time() {
+    parses_in_time("python", "def f():\n  pass\n", "#\n", 1 << 17, "");
+    parses_in_time("python", "x = 1 ", "\\\n", 1 << 17, "");
+}
+
+#[test]
+fn dm_rescan_time() {
+    parses_in_time("dm", "/obj\n", "//a\n", 1 << 18, "");
+    parses_in_time("dm", "/obj\n", "/*a*/\n", 1 << 18, "");
+}
+
+#[test]
+fn lua_rescan_time() {
+    parses_in_time("lua", "", ")", 1 << 17, "");
+}
+
+#[test]
+fn elixir_rescan_time() {
+    parses_in_time("elixir", "", "\n ", 1 << 18, "");
+}
+
+#[test]
+fn php_rescan_time() {
+    parses_in_time("php", "<?php $a\n", "//a\n", 1 << 19, "");
+}
+
+#[test]
+fn sql_rescan_time() {
+    let params: Vec<String> = (1..40_000).map(|i| format!("${i}")).collect();
+    let src = format!("select {}", params.join(","));
+    parses_in_time("sql", "", &src, src.len(), "");
+}
+
+#[test]
+fn rust_rescan_time() {
+    parses_in_time("rust", "fn a() {\n", "f(r#\")\n", 1 << 19, "");
+}
+
+#[test]
+fn r_rescan_time() {
+    parses_in_time("r", "", "r\"-(a)\n", 1 << 18, "");
+}
+
+#[test]
+fn hcl_rescan_time() {
+    parses_in_time("hcl", "a = \"", "\n", 1 << 17, "");
+}
+
+#[test]
+fn javascript_rescan_time() {
+    for dir in ["javascript", "typescript", "tsx"] {
+        parses_in_time(dir, "a", "\n//c", 1 << 18, "\n.b");
+        parses_in_time(dir, "a", "\n/*c*/", 1 << 18, "\n.b");
+    }
+}
+
+/// With a logger a scanner walks all the text, as C does; without one it jumps over what it has
+/// seen. The trees are the same, on one parser for every input, which is made of `parts`.
+fn skips_as_walks(dir: &'static str, parts: &'static [&'static str]) {
+    common::run_on_big_stack(move || {
+        let (mut skipping, mut walking) = (parser(grammar(dir)), parser(grammar(dir)));
+        walking.set_logger(Some(Box::new(|_, _| {})));
+        let mut x = 1u32;
+        let mut next = |n: usize| {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            x as usize % n
+        };
+        for i in 0..500 {
+            let src: String = (0..next(40)).map(|_| parts[next(parts.len())]).collect();
+            let src = src.as_bytes();
+            let got = skipping.parse(src).map(|t| dump(t, src));
+            let want = walking.parse(src).map(|t| dump(t, src));
+            assert!(got == want, "{dir} input {i}: {}", src.escape_ascii());
+        }
+    });
+}
+
+#[test]
+fn bash_skips_as_walks() {
+    skips_as_walks(
+        "bash",
+        &[
+            "|", "{", "}", "(", ")", "$", "$a", "${a", "${a#", "${a:-", "'", "\"", "\\", " ", "\n",
+            "a", "é", "\0", ";",
+        ],
+    );
+    skips_as_walks(
+        "bash",
+        &[
+            "[[ a =~ ", "[[ a == ", "(", ")", "[", "]", "{", "}", "'", "\\", "\\'{", " ", "\n",
+            "a", "$", "/", "${a#", " ]]", "\0",
+        ],
+    );
+}
+
+#[test]
+fn scala_skips_as_walks() {
+    skips_as_walks(
+        "scala",
+        &[
+            "x match\n",
+            "  case 1 =>\n",
+            "    a\n",
+            "      b\n",
+            "// c\n",
+            "  // c /* \n",
+            "/*",
+            "*/",
+            "/* c */",
+            "\n",
+            " ",
+            "}",
+            "object A {\n",
+            "  def f =\n",
+            "]",
+            "\"",
+            "\\",
+            "$",
+            "é",
+            "\0",
+        ],
+    );
+}
+
+#[test]
+fn swift_skips_as_walks() {
+    skips_as_walks(
+        "swift",
+        &[
+            "a", "/*", "*/", "*", "/", "//", "\n", " ", "#", "##", "\"", "\\", "(", ")", "\\#(",
+            "\"#", "\"##", "é", "\0", ";",
+        ],
+    );
+}
+
+#[test]
+fn kotlin_skips_as_walks() {
+    skips_as_walks(
+        "kotlin",
+        &[
+            "a",
+            "/*",
+            "*/",
+            "*",
+            "/",
+            "//",
+            "\n",
+            " ",
+            "class A {\n",
+            "var x = 1\n",
+            " set(",
+            ")",
+            " get(",
+            "@B",
+            "(",
+            "}",
+            "é",
+            "\0",
+        ],
+    );
+}
+
+#[test]
+fn ruby_skips_as_walks() {
+    skips_as_walks(
+        "ruby",
+        &[
+            "x = ", "%q(", "%Q(", "%w(", "%(", "%q[", "%q|", "(", ")", "]", "|", "\\", "#", "#{",
+            "#@", "#$", "@", "}", "'", "\"", " ", "\n", "a", "é", "\0",
+        ],
+    );
+}
+
+#[test]
+fn julia_skips_as_walks() {
+    skips_as_walks(
+        "julia",
+        &[
+            "#=", "=#", "#", "=", "'", "&", "\n", " ", "a", "\"", "\"\"\"", "`", "```", "raw\"",
+            "$", "$(", ")", "\\", "é", "\0",
+        ],
+    );
+}
+
+#[test]
+fn python_skips_as_walks() {
+    skips_as_walks(
+        "python",
+        &[
+            "#", "# a\n", "  # b\n", "\n", "\n  ", "\n    ", "\t", "\\\n", "\\", "\r\n", "if a:",
+            "x = 1", "pass", "(", ")", "'", "f\"", "\"\"\"", "{", "}", "é", "\0",
+        ],
+    );
+}
+
+#[test]
+fn dm_skips_as_walks() {
+    skips_as_walks(
+        "dm",
+        &[
+            "//", "// a\n", "  // b\n", "/*", "*/", "/* a */", "\n", "\n\t", "\n\t\t", "\\\n",
+            "\\", "/obj", "a", " = 1", "#if", "#endif", "\"", "[", "]", "{", "}", "é", "\0",
+        ],
+    );
+}
+
+#[test]
+fn lua_skips_as_walks() {
+    skips_as_walks(
+        "lua",
+        &[
+            "[[", "]]", "[=[", "]=]", "[==[", "]==]", "]", "=", "--", "--[[", "x = ", ")", "\n",
+            "a", "\0",
+        ],
+    );
+}
+
+#[test]
+fn elixir_skips_as_walks() {
+    skips_as_walks(
+        "elixir",
+        &[
+            "\n", " ", "\r\n", "\t", "x", "do", "end", "#", "+", "|>", "not in", "\"", "\"\"\"",
+            "é",
+        ],
+    );
+}
+
+#[test]
+fn php_skips_as_walks() {
+    skips_as_walks(
+        "php",
+        &[
+            "<?php ", "?>", "$a", "//", "//a\n", "\n", " ", "/", "/*", "*/", "#", ";", "+", "<<<A",
+            "A", "\"", "é", "\0",
+        ],
+    );
+}
+
+#[test]
+fn sql_skips_as_walks() {
+    skips_as_walks(
+        "sql",
+        &[
+            "select ", "$", "$1", "$2", "$$", "$a$", "$b$", ",", " ", "\n", ";", "é", "\u{124}",
+            "\0",
+        ],
+    );
+}
+
+#[test]
+fn rust_skips_as_walks() {
+    skips_as_walks(
+        "rust",
+        &[
+            "fn a() {\n",
+            "f(",
+            "r\"",
+            "r#\"",
+            "r##\"",
+            "\"",
+            "\"#",
+            "\"##",
+            "#",
+            ")",
+            "}",
+            "\n",
+            "1",
+            "\0",
+        ],
+    );
+}
+
+#[test]
+fn r_skips_as_walks() {
+    skips_as_walks(
+        "r",
+        &[
+            "f(", "r\"(", "r\"-(", "r'[", ")\"", ")-\"", "]'", ")", "-", "\"", "{", "}", "\n", " ",
+            "a", "\0",
+        ],
+    );
+}
+
+#[test]
+fn hcl_skips_as_walks() {
+    skips_as_walks(
+        "hcl",
+        &[
+            "a = ", "\"", "\n", " ", "\t", "${", "}", "%{", "<<A\n", "A\n", "\\", "b", "{", "\0",
+        ],
+    );
+}
+
+#[test]
+fn javascript_skips_as_walks() {
+    for dir in ["javascript", "typescript", "tsx"] {
+        skips_as_walks(
+            dir,
+            &[
+                "a", "b ? c", "?", ":", "\n", " ", "//", "//c\n", "/*", "*/", "/*c*/", "/*\n*/",
+                "*", "/", ".", ";", "}", "{", "\u{2028}", "\0",
+            ],
+        );
+    }
+}

@@ -1,7 +1,11 @@
 //! Port of tree-sitter-dm 0.25.4 `src/scanner.c` (copyright tree-sitter-dm authors, MIT: `LICENSE`;
 //! from the tree-sitter-python scanner: `NOTICE`): newlines, indents and dedents, and strings with
 //! `[...]` interpolation.
+//!
+//! Unlike C, the scanner keeps what some walks have seen of the source (`Walk`), until `reset`.
+//! The results are those of C.
 
+use crate::lex::Walk;
 use arborist::{ExternalScanner, Lexer, SERIALIZATION_BUFFER_SIZE};
 
 // enum TokenType; the index is the external token index.
@@ -94,6 +98,12 @@ struct Scanner {
     delimiters: Vec<u8>,
     /// C leaves it alone on `deserialize` of an empty buffer.
     inside_interpolated_string: bool,
+    /// The newlines after a comment, up to the next code.
+    comment_lines: Walk,
+    /// The backslashes of a run of line continuations.
+    continuations: Walk,
+    /// The inside of a block comment without an end.
+    unclosed: Walk,
 }
 
 impl Default for Scanner {
@@ -102,6 +112,9 @@ impl Default for Scanner {
             indents: vec![0],
             delimiters: Vec::new(),
             inside_interpolated_string: false,
+            comment_lines: Walk::default(),
+            continuations: Walk::default(),
+            unclosed: Walk::default(),
         }
     }
 }
@@ -287,8 +300,14 @@ impl ExternalScanner for Scanner {
         let mut found_end_of_line = false;
         let mut indent_length = 0u16;
         let mut first_comment_indent_length = -1i32;
+        // After a newline that follows a comment, or a `\` with no end of line yet, the rest of
+        // the walk depends on nothing before it.
+        let (mut seen_line, mut seen_continuation) = (false, false);
         loop {
             if at(lexer, b'\n') {
+                if first_comment_indent_length != -1 {
+                    self.comment_lines.pass(lexer, &mut seen_line);
+                }
                 found_end_of_line = true;
                 indent_length = 0;
                 skip(lexer);
@@ -307,6 +326,7 @@ impl ExternalScanner for Scanner {
                 if !found_end_of_line {
                     return false;
                 }
+                let start = lexer.position().byte();
                 skip(lexer);
                 if at(lexer, b'/') {
                     if first_comment_indent_length == -1 {
@@ -316,6 +336,7 @@ impl ExternalScanner for Scanner {
                         skip(lexer);
                     }
                     if at(lexer, b'\n') {
+                        self.comment_lines.pass(lexer, &mut seen_line);
                         skip(lexer);
                     }
                     indent_length = 0;
@@ -324,11 +345,17 @@ impl ExternalScanner for Scanner {
                         first_comment_indent_length = i32::from(indent_length);
                     }
                     skip(lexer);
+                    if self.unclosed.jump(lexer) {
+                        continue; // at the end of input
+                    }
+                    let mut walk = Walk::start(lexer);
+                    let mut closed = false;
                     while lexer.lookahead != 0 {
                         if at(lexer, b'*') {
                             skip(lexer);
                             if at(lexer, b'/') {
                                 skip(lexer);
+                                closed = true;
                                 break;
                             }
                         } else {
@@ -338,15 +365,31 @@ impl ExternalScanner for Scanner {
                             skip(lexer);
                         }
                     }
+                    if closed && seen_line {
+                        // A newline in the comment is not one between comments.
+                        self.comment_lines
+                            .except(start, lexer.position().byte() - 1);
+                    } else if !closed && lexer.eof() {
+                        walk.reach(lexer);
+                        self.unclosed = walk;
+                    }
                 } else {
                     break;
                 }
             } else if at(lexer, b'\\') {
+                if !found_end_of_line {
+                    self.continuations.pass(lexer, &mut seen_continuation);
+                }
                 skip(lexer);
                 if at(lexer, b'\r') {
                     skip(lexer);
                 }
                 if at(lexer, b'\n') || lexer.eof() {
+                    if seen_line {
+                        // This newline keeps the indent.
+                        let newline = lexer.position().byte();
+                        self.comment_lines.except(newline, newline);
+                    }
                     skip(lexer);
                 } else {
                     return false;
@@ -434,8 +477,8 @@ impl ExternalScanner for Scanner {
     }
 
     fn reset(&mut self) -> bool {
-        self.deserialize(&[]);
-        self.inside_interpolated_string = false;
+        // The next parse can have another source.
+        *self = Scanner::default();
         true
     }
 }
