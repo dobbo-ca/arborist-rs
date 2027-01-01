@@ -12,6 +12,8 @@ path = "lib.rs"
 
 [dependencies]
 arborist = { path = ".." }
+# Inflates the embedded tables. The same rev as graphify-rs, so it builds one copy.
+deflate = { git = "https://github.com/dobbo-ca/deflate-rs", rev = "ae5a0e743fd7169be12892710270860deb457d00" }
 
 [lints.rust]
 unsafe_code = "forbid"

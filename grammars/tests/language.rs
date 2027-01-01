@@ -73,3 +73,20 @@ fn json_terminal_lookups_hit_action_headers() {
         }
     }
 }
+
+/// Threads that ask for one grammar, or for different grammars, at once get one `Language` each.
+#[test]
+fn languages_load_once_across_threads() {
+    use arborist_grammars::{golang, python, rust};
+    let load: [fn() -> &'static arborist::Language; 3] =
+        [golang::language, python::language, rust::language];
+    let got: Vec<(usize, usize)> = std::thread::scope(|s| {
+        let threads: Vec<_> = (0..12)
+            .map(|i| s.spawn(move || (i % 3, std::ptr::from_ref(load[i % 3]()) as usize)))
+            .collect();
+        threads.into_iter().map(|t| t.join().unwrap()).collect()
+    });
+    for (g, p) in got {
+        assert_eq!(p, std::ptr::from_ref(load[g]()) as usize);
+    }
+}

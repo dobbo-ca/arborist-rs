@@ -79,7 +79,10 @@ fn generate(l: &LockEntry, src: &Path, out: &Path) -> Result<String, String> {
     let rs = mod_rs(&header(l, &sum), &g, &info, &blob);
     let body = emit_lex(&g).map_err(|e| e.0)?;
     let files = [
-        ("tables.bin", blob.bytes),
+        (
+            "tables.deflate",
+            deflate::encode(&blob.bytes, 9).map_err(|e| e.to_string())?,
+        ),
         ("mod.rs", rs.into_bytes()),
         (
             "lex.rs",

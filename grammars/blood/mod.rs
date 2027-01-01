@@ -491,7 +491,8 @@ pub const TS_EXTERNAL_SCANNER_STATES: (usize, usize) = (3771632, 656);
 pub static SYMBOL_NAMES: &[&str] = &["end", "identifier", "Package", "Workspace", "{", ",", "}", "shebang", "pub", "priv", ":", "namespace", ";", "fn", "->", "=", "from", "needs", "fails", "where", "requires", "ensures", "(", ")", "...", "linear", "struct", "enum", "const", "type", "test", "prop", "provide", "shareable", "extern", "service", "default", "bundle", "layer", "..", "trait", "impl", "for", "let", "<", ">", "?", "+", "bool", "str", "u8", "u16", "u32", "u64", "i8", "i16", "i32", "i64", "f16", "f32", "f64", "self_type", "view", "dyn", "=>", "|", "||", "[", "]", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>=", "..=", "??", "&&", "is", "==", "!=", "<=", ">=", "^", "&", "<<", ">>", "-", "*", "/", "%", "!", "~", "move", "as", "catch", "::", "tuple_index", ".", ">", "if", "mut", "else", "assert", "defer", "errdefer", "match", "loop", "while", "in", "try", "scope", "fork", "all", "race", "race_ok", "with_timeout", "quote", "$", "fail", "return", "break", "continue", "self", "@", "pin", "raw_identifier", "doc_comment", "line_comment", "true", "false", "number", "\"", "_test_name_token1", "\"", "string_dollar", "string_dollar_raw", "interpolation_name", "escape_sequence", "block_string", "bytes_string", "c_string", "char", "string_content", "raw_string", "[", "(", "{", ".", "identifier", "_applied_end", "_applied_lbrace", "_type_arg_nl", "_no_postfix_open", "_no_postfix_brace", "_no_detached_dot", "_no_member_dot", "<", "_error_sentinel", "source_file", "manifest_item", "_item", "visibility", "_item_attrs", "_item_head", "_named_tparams", "_type_ann", "namespace_item", "fn_item", "_fn_decl", "_fn_header", "_fn_body", "_clause", "from_clause", "from_clause", "needs_clause", "fails_clause", "where_clause", "requires_clause", "ensures_clause", "brace_list", "parameters", "parameter", "struct_item", "_field_block", "field", "_attr_vis", "enum_item", "_enum_decl", "variant", "_variant_body", "const_item", "_const_decl", "type_item", "_type_item_rhs", "test_item", "service_item", "_service_decl", "bundle_item", "layer_item", "_layer_rhs", "_layer_services", "_layer_body", "trait_item", "impl_item", "_trait_body", "_member", "let_member", "_eq_expr", "type_parameters", "type_parameter", "_type", "scalar_type", "_type_non_tuple_atom", "_type_atom_base", "_view_non_tuple_atom", "view_type", "view_type", "view_type", "dyn_type", "_type_nfa", "closure_type", "closure_type", "_closure_arrow_return", "single_closure_type", "single_closure_type", "pipe_closure_type", "pipe_closure_type", "_pipe_type_params", "_closure_return", "_closure_return_nfa", "closure_type_parameter", "fn_type", "fn_type", "_paren_types", "tuple_type", "slice_type", "array_type", "_expr", "assignment_expr", "binary_expr", "unary_expr", "cast_expr", "catch_expr", "_catch_block", "_postfix", "call_expr", "generic_call_expr", "_call_arg_list", "_arg_list", "applied_member_expr", "block", "block", "call_block_expr", "argument", "_member_name", "member_expr", "index_expr", "_index_inner", "question_expr", "primary", "path", "path_segment", "type_path", "type_path", "type_segment", "type_segment", "type_segment", "type_segment", "_bare_path", "_type_argument", "type_arguments", "implicit_variant", "_literal", "unit", "tuple_expr", "list_expr", "comprehension", "_comp_for", "_comp_in", "repeat_expr", "spread", "applied_head", "applied_expr", "construct_expr", "field_initializer", "block", "_block_header", "_block_tail", "block_params", "statement", "let_statement", "defer_statement", "if_expr", "match_expr", "match_arm", "_arm_arrow", "loop_expr", "_loop_states", "loop_state", "while_expr", "for_expr", "_in_kw", "try_expr", "try_result_expr", "catch_arm", "provide_expr", "_provide_list", "scope_expr", "fork_expr", "all_expr", "race_expr", "_arm_block", "with_timeout_expr", "quote_expr", "quote_open", "dollar_hole", "assert_expr", "fail_expr", "return_expr", "break_expr", "continue_expr", "closure", "_closure_head", "call_block_expr", "closure", "closure_parameter", "closure_parameter", "_binder", "attribute", "attribute_argument", "_view_ident", "_ident", "_view_name", "_name", "boolean", "string", "string", "prefixed_string", "interpolation_expression", "source_file_repeat1", "manifest_item_repeat1", "_fn_decl_repeat1", "from_clause_repeat1", "where_clause_repeat1", "brace_list_repeat1", "parameters_repeat1", "parameter_repeat1", "_field_block_repeat1", "_enum_decl_repeat1", "_variant_body_repeat1", "_service_decl_repeat1", "_layer_services_repeat1", "_layer_body_repeat1", "_trait_body_repeat1", "type_parameter_repeat1", "closure_type_repeat1", "_catch_block_repeat1", "_call_arg_list_repeat1", "path_repeat1", "type_path_repeat1", "_bare_path_repeat1", "type_arguments_repeat1", "tuple_expr_repeat1", "list_expr_repeat1", "_block_tail_repeat1", "block_params_repeat1", "match_expr_repeat1", "_loop_states_repeat1", "_provide_list_repeat1", "_arm_block_repeat1", "_closure_head_repeat1", "attribute_repeat1", "string_repeat1", "_test_name_repeat1"];
 pub static FIELD_NAMES: &[&str] = &["", "arm", "body", "bundle", "condition", "count", "default", "duration", "else", "end", "filter", "function", "guard", "index", "item", "items", "iterable", "key", "label", "left", "max_concurrency", "name", "object", "operand", "option", "otherwise", "parameter", "parameters", "pattern", "prefix", "property", "return", "right", "service", "source", "then", "trait", "type", "value"];
 
-const TABLES: &[u8] = include_bytes!("tables.bin");
+const TABLES: &[u8] = include_bytes!("tables.deflate");
+const TABLES_LEN: usize = 3772288;
 
 #[rustfmt::skip]
 mod lex;
@@ -506,7 +507,9 @@ fn lex_keywords_main(l: &mut arborist::Lexer<'_>, state: u16) -> bool {
     lex::lex_keywords(l, state)
 }
 
-static LANGUAGE: arborist::Language = arborist::Language::new(arborist::LanguageTables {
+static LANGUAGE: std::sync::LazyLock<arborist::Language> = std::sync::LazyLock::new(|| {
+let tables = crate::inflate(TABLES, TABLES_LEN);
+arborist::Language::new(arborist::LanguageTables {
     abi_version: COUNTS.abi_version,
     symbol_count: COUNTS.symbol_count,
     alias_count: COUNTS.alias_count,
@@ -517,28 +520,28 @@ static LANGUAGE: arborist::Language = arborist::Language::new(arborist::Language
     production_id_count: COUNTS.production_id_count,
     field_count: COUNTS.field_count,
     max_alias_sequence_length: COUNTS.max_alias_sequence_length,
-    parse_table: arborist::U16s::at(TABLES, TS_PARSE_TABLE.0, TS_PARSE_TABLE.1),
-    small_parse_table: arborist::U16s::at(TABLES, TS_SMALL_PARSE_TABLE.0, TS_SMALL_PARSE_TABLE.1),
-    small_parse_table_map: arborist::U32s::at(TABLES, TS_SMALL_PARSE_TABLE_MAP.0, TS_SMALL_PARSE_TABLE_MAP.1),
-    parse_actions: arborist::ParseActions::at(TABLES, TS_PARSE_ACTIONS.0, TS_PARSE_ACTIONS.1),
+    parse_table: arborist::U16s::at(tables, TS_PARSE_TABLE.0, TS_PARSE_TABLE.1),
+    small_parse_table: arborist::U16s::at(tables, TS_SMALL_PARSE_TABLE.0, TS_SMALL_PARSE_TABLE.1),
+    small_parse_table_map: arborist::U32s::at(tables, TS_SMALL_PARSE_TABLE_MAP.0, TS_SMALL_PARSE_TABLE_MAP.1),
+    parse_actions: arborist::ParseActions::at(tables, TS_PARSE_ACTIONS.0, TS_PARSE_ACTIONS.1),
     symbol_names: SYMBOL_NAMES,
     field_names: FIELD_NAMES,
-    field_map_slices: arborist::MapSlices::at(TABLES, TS_FIELD_MAP_SLICES.0, TS_FIELD_MAP_SLICES.1),
-    field_map_entries: arborist::FieldMapEntries::at(TABLES, TS_FIELD_MAP_ENTRIES.0, TS_FIELD_MAP_ENTRIES.1),
-    symbol_metadata: arborist::SymbolMetadatas::at(TABLES, TS_SYMBOL_METADATA.0, TS_SYMBOL_METADATA.1),
-    public_symbol_map: arborist::U16s::at(TABLES, TS_SYMBOL_MAP.0, TS_SYMBOL_MAP.1),
-    alias_map: arborist::U16s::at(TABLES, TS_NON_TERMINAL_ALIAS_MAP.0, TS_NON_TERMINAL_ALIAS_MAP.1),
-    alias_sequences: arborist::U16s::at(TABLES, TS_ALIAS_SEQUENCES.0, TS_ALIAS_SEQUENCES.1),
-    lex_modes: arborist::LexModes::at(TABLES, TS_LEX_MODES.0, TS_LEX_MODES.1),
+    field_map_slices: arborist::MapSlices::at(tables, TS_FIELD_MAP_SLICES.0, TS_FIELD_MAP_SLICES.1),
+    field_map_entries: arborist::FieldMapEntries::at(tables, TS_FIELD_MAP_ENTRIES.0, TS_FIELD_MAP_ENTRIES.1),
+    symbol_metadata: arborist::SymbolMetadatas::at(tables, TS_SYMBOL_METADATA.0, TS_SYMBOL_METADATA.1),
+    public_symbol_map: arborist::U16s::at(tables, TS_SYMBOL_MAP.0, TS_SYMBOL_MAP.1),
+    alias_map: arborist::U16s::at(tables, TS_NON_TERMINAL_ALIAS_MAP.0, TS_NON_TERMINAL_ALIAS_MAP.1),
+    alias_sequences: arborist::U16s::at(tables, TS_ALIAS_SEQUENCES.0, TS_ALIAS_SEQUENCES.1),
+    lex_modes: arborist::LexModes::at(tables, TS_LEX_MODES.0, TS_LEX_MODES.1),
     lex_fn: lex_main,
     keyword_lex_fn: Some(lex_keywords_main),
     keyword_capture_token: COUNTS.keyword_capture_token,
     external_scanner: arborist::ExternalScannerInfo {
-        states: arborist::Bools::at(TABLES, TS_EXTERNAL_SCANNER_STATES.0, TS_EXTERNAL_SCANNER_STATES.1),
-        symbol_map: arborist::U16s::at(TABLES, TS_EXTERNAL_SCANNER_SYMBOL_MAP.0, TS_EXTERNAL_SCANNER_SYMBOL_MAP.1),
+        states: arborist::Bools::at(tables, TS_EXTERNAL_SCANNER_STATES.0, TS_EXTERNAL_SCANNER_STATES.1),
+        symbol_map: arborist::U16s::at(tables, TS_EXTERNAL_SCANNER_SYMBOL_MAP.0, TS_EXTERNAL_SCANNER_SYMBOL_MAP.1),
         create: Some(scanner::new),
     },
-    primary_state_ids: arborist::U16s::at(TABLES, TS_PRIMARY_STATE_IDS.0, TS_PRIMARY_STATE_IDS.1),
+    primary_state_ids: arborist::U16s::at(tables, TS_PRIMARY_STATE_IDS.0, TS_PRIMARY_STATE_IDS.1),
     name: "blood",
     reserved_words: arborist::U16s::EMPTY,
     max_reserved_word_set_size: COUNTS.max_reserved_word_set_size,
@@ -547,6 +550,7 @@ static LANGUAGE: arborist::Language = arborist::Language::new(arborist::Language
     supertype_map_slices: arborist::MapSlices::EMPTY,
     supertype_map_entries: arborist::U16s::EMPTY,
     metadata: arborist::LanguageMetadata { major_version: 0, minor_version: 1, patch_version: 0 },
+})
 });
 
 pub fn language() -> &'static arborist::Language {

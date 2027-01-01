@@ -419,7 +419,8 @@ pub const TS_PARSE_ACTIONS: (usize, usize) = (2614152, 21478);
 pub static SYMBOL_NAMES: &[&str] = &["end", "identifier", "option_statements_token1", "option_statements_token2", "option_statements_token3", "option_statements_token4", "option_statements_token5", "option_statements_token6", "option_statements_token7", "option_statements_token8", "option_statements_token9", "imports_statement_token1", "=", "imports_statement_token2", "namespace_block_token1", "namespace_block_token2", "class_block_token1", "module_block_token1", "structure_block_token1", "interface_block_token1", "enum_block_token1", "delegate_declaration_token1", "delegate_declaration_token2", "delegate_declaration_token3", "delegate_declaration_token4", "inherits_clause_token1", "implements_clause_token1", "handles_clause_token1", ")", "_of_open", "{", "}", "type_constraint_token1", "<", ">", ":", "modifier", "const_declaration_token1", "field_declaration_token1", "(", ",", "array_bounds_token1", "_creation_initializer_token1", "?", "primitive_type", "property_declaration_token1", "get_accessor_token1", "set_accessor_token1", "event_declaration_token1", "event_declaration_token2", "add_handler_block_token1", "remove_handler_block_token1", "raise_event_block_token1", "operator_declaration_token1", "+", "-", "*", "/", "^", "&", "<<", ">>", "<>", "<=", ">=", "operator_declaration_token2", "operator_declaration_token3", "operator_declaration_token4", "operator_declaration_token5", "operator_declaration_token6", "operator_declaration_token7", "operator_declaration_token8", "operator_declaration_token9", "operator_declaration_token10", "parameter_token1", "parameter_token2", "parameter_token3", "parameter_token4", "+=", "-=", "*=", "/=", "\\=", "^=", "&=", "<<=", ">>=", "call_statement_token1", "if_statement_token1", "if_statement_token2", "if_statement_token3", "inline_statement_token1", "inline_statement_token2", "inline_statement_token3", "inline_statement_token4", "inline_statement_token5", "inline_statement_token6", "inline_statement_token7", "inline_statement_token8", "inline_statement_token9", "inline_statement_token10", "inline_statement_token11", "elseif_clause_token1", "select_case_statement_token1", "case_clause_token1", "relational_operator", "do_statement_token1", "do_statement_token2", "for_statement_token1", "for_statement_token2", "for_each_statement_token1", "for_each_statement_token2", "catch_block_token1", "catch_block_token2", "finally_block_token1", "with_statement_token1", "using_statement_token1", "sync_lock_statement_token1", "redim_statement_token1", "redim_statement_token2", "erase_statement_token1", "on_error_statement_token1", "on_error_statement_token2", "preprocessor_directive", "query_clause_token1", "query_clause_token2", "query_clause_token3", "query_clause_token4", "query_clause_token5", "query_clause_token6", "query_clause_token7", "query_clause_token8", "query_clause_token9", "query_clause_token10", "query_clause_token11", "query_clause_token12", "query_clause_token13", "await_expression_token1", ".", "type_of_expression_token1", "type_of_expression_token2", "lambda_expression_token1", "lambda_expression_token2", "unary_expression_token1", "\\", "binary_expression_token1", "binary_expression_token2", "binary_expression_token3", "literal_token1", "boolean_literal", "integer_literal", "floating_point_literal", "string_literal_token1", "$\"", "interpolated_string_literal_token1", "interpolated_string_literal_token2", "\"", "interpolation_token1", "character_literal", "date_literal", "comment", "_newline", "_line_continuation", "_dot", "_null_dot", "source_file", "option_statements", "imports_statement", "namespace_name", "type_declaration", "namespace_block", "class_block", "module_block", "structure_block", "interface_block", "enum_block", "enum_member", "delegate_declaration", "inherits_clause", "implements_clause", "handles_clause", "type_parameters", "type_parameter", "type_constraint", "attribute_block", "attribute", "modifiers", "_member_declaration", "const_declaration", "field_declaration", "variable_declarator", "array_rank_specifier", "array_bounds", "as_clause", "_creation_initializer", "type", "type", "tuple_type", "tuple_element", "generic_type", "array_type", "type_argument_list", "method_declaration", "constructor_declaration", "property_declaration", "get_accessor", "set_accessor", "event_declaration", "add_handler_block", "remove_handler_block", "raise_event_block", "operator_declaration", "parameter_list", "parameter", "statement", "empty_statement", "label_statement", "dim_statement", "compound_assignment_statement", "assignment_statement", "left_hand_side", "call_statement", "if_statement", "inline_statements", "inline_statement", "elseif_clause", "else_clause", "select_case_statement", "case_block", "case_else_block", "case_clause", "while_statement", "do_statement", "for_statement", "for_each_statement", "try_statement", "catch_block", "finally_block", "with_statement", "using_statement", "sync_lock_statement", "return_statement", "exit_statement", "continue_statement", "throw_statement", "goto_statement", "redim_statement", "re_dim_clause", "add_handler_statement", "remove_handler_statement", "raise_event_statement", "erase_statement", "stop_statement", "on_error_statement", "expression", "query_expression", "query_range", "query_clause", "await_expression", "with_member_access", "type_of_expression", "array_literal", "parenthesized_expression", "lambda_expression", "lambda_parameter", "invocation", "argument_list", "argument", "member_access", "element_access", "new_expression", "with_initializer", "member_initializer", "object_initializers", "object_initializer", "unary_expression", "binary_expression", "ternary_expression", "literal", "string_literal", "interpolated_string_literal", "interpolation", "_terminator", "source_file_repeat1", "imports_statement_repeat1", "namespace_name_repeat1", "namespace_block_repeat1", "class_block_repeat1", "enum_block_repeat1", "inherits_clause_repeat1", "handles_clause_repeat1", "type_parameters_repeat1", "type_constraint_repeat1", "attribute_block_repeat1", "modifiers_repeat1", "const_declaration_repeat1", "field_declaration_repeat1", "array_rank_specifier_repeat1", "array_bounds_repeat1", "tuple_type_repeat1", "generic_type_repeat1", "method_declaration_repeat1", "event_declaration_repeat1", "parameter_list_repeat1", "dim_statement_repeat1", "if_statement_repeat1", "inline_statements_repeat1", "select_case_statement_repeat1", "case_block_repeat1", "try_statement_repeat1", "redim_statement_repeat1", "erase_statement_repeat1", "query_expression_repeat1", "lambda_expression_repeat1", "argument_list_repeat1", "element_access_repeat1", "with_initializer_repeat1", "object_initializers_repeat1", "interpolated_string_literal_repeat1", "blank_line"];
 pub static FIELD_NAMES: &[&str] = &["", "alias", "arguments", "array", "attributes", "collection", "condition", "constraint", "default_value", "else_branch", "end", "event", "exception", "false_branch", "filter", "handler", "implements", "index", "inherits", "initializer", "label", "left", "lock", "member", "modifiers", "name", "namespace", "object", "operand", "operator", "parameters", "resource", "return_type", "right", "selector", "source", "start", "step", "target", "then_branch", "true_branch", "type", "type_arguments", "upper_bound", "value", "variable"];
 
-const TABLES: &[u8] = include_bytes!("tables.bin");
+const TABLES: &[u8] = include_bytes!("tables.deflate");
+const TABLES_LEN: usize = 2785976;
 
 #[rustfmt::skip]
 mod lex;
@@ -432,7 +433,9 @@ fn lex_keywords_main(l: &mut arborist::Lexer<'_>, state: u16) -> bool {
     lex::lex_keywords(l, state)
 }
 
-static LANGUAGE: arborist::Language = arborist::Language::new(arborist::LanguageTables {
+static LANGUAGE: std::sync::LazyLock<arborist::Language> = std::sync::LazyLock::new(|| {
+let tables = crate::inflate(TABLES, TABLES_LEN);
+arborist::Language::new(arborist::LanguageTables {
     abi_version: COUNTS.abi_version,
     symbol_count: COUNTS.symbol_count,
     alias_count: COUNTS.alias_count,
@@ -443,19 +446,19 @@ static LANGUAGE: arborist::Language = arborist::Language::new(arborist::Language
     production_id_count: COUNTS.production_id_count,
     field_count: COUNTS.field_count,
     max_alias_sequence_length: COUNTS.max_alias_sequence_length,
-    parse_table: arborist::U16s::at(TABLES, TS_PARSE_TABLE.0, TS_PARSE_TABLE.1),
-    small_parse_table: arborist::U16s::at(TABLES, TS_SMALL_PARSE_TABLE.0, TS_SMALL_PARSE_TABLE.1),
-    small_parse_table_map: arborist::U32s::at(TABLES, TS_SMALL_PARSE_TABLE_MAP.0, TS_SMALL_PARSE_TABLE_MAP.1),
-    parse_actions: arborist::ParseActions::at(TABLES, TS_PARSE_ACTIONS.0, TS_PARSE_ACTIONS.1),
+    parse_table: arborist::U16s::at(tables, TS_PARSE_TABLE.0, TS_PARSE_TABLE.1),
+    small_parse_table: arborist::U16s::at(tables, TS_SMALL_PARSE_TABLE.0, TS_SMALL_PARSE_TABLE.1),
+    small_parse_table_map: arborist::U32s::at(tables, TS_SMALL_PARSE_TABLE_MAP.0, TS_SMALL_PARSE_TABLE_MAP.1),
+    parse_actions: arborist::ParseActions::at(tables, TS_PARSE_ACTIONS.0, TS_PARSE_ACTIONS.1),
     symbol_names: SYMBOL_NAMES,
     field_names: FIELD_NAMES,
-    field_map_slices: arborist::MapSlices::at(TABLES, TS_FIELD_MAP_SLICES.0, TS_FIELD_MAP_SLICES.1),
-    field_map_entries: arborist::FieldMapEntries::at(TABLES, TS_FIELD_MAP_ENTRIES.0, TS_FIELD_MAP_ENTRIES.1),
-    symbol_metadata: arborist::SymbolMetadatas::at(TABLES, TS_SYMBOL_METADATA.0, TS_SYMBOL_METADATA.1),
-    public_symbol_map: arborist::U16s::at(TABLES, TS_SYMBOL_MAP.0, TS_SYMBOL_MAP.1),
-    alias_map: arborist::U16s::at(TABLES, TS_NON_TERMINAL_ALIAS_MAP.0, TS_NON_TERMINAL_ALIAS_MAP.1),
-    alias_sequences: arborist::U16s::at(TABLES, TS_ALIAS_SEQUENCES.0, TS_ALIAS_SEQUENCES.1),
-    lex_modes: arborist::LexModes::at(TABLES, TS_LEX_MODES.0, TS_LEX_MODES.1),
+    field_map_slices: arborist::MapSlices::at(tables, TS_FIELD_MAP_SLICES.0, TS_FIELD_MAP_SLICES.1),
+    field_map_entries: arborist::FieldMapEntries::at(tables, TS_FIELD_MAP_ENTRIES.0, TS_FIELD_MAP_ENTRIES.1),
+    symbol_metadata: arborist::SymbolMetadatas::at(tables, TS_SYMBOL_METADATA.0, TS_SYMBOL_METADATA.1),
+    public_symbol_map: arborist::U16s::at(tables, TS_SYMBOL_MAP.0, TS_SYMBOL_MAP.1),
+    alias_map: arborist::U16s::at(tables, TS_NON_TERMINAL_ALIAS_MAP.0, TS_NON_TERMINAL_ALIAS_MAP.1),
+    alias_sequences: arborist::U16s::at(tables, TS_ALIAS_SEQUENCES.0, TS_ALIAS_SEQUENCES.1),
+    lex_modes: arborist::LexModes::at(tables, TS_LEX_MODES.0, TS_LEX_MODES.1),
     lex_fn: lex_main,
     keyword_lex_fn: Some(lex_keywords_main),
     keyword_capture_token: COUNTS.keyword_capture_token,
@@ -464,7 +467,7 @@ static LANGUAGE: arborist::Language = arborist::Language::new(arborist::Language
         symbol_map: arborist::U16s::EMPTY,
         create: None,
     },
-    primary_state_ids: arborist::U16s::at(TABLES, TS_PRIMARY_STATE_IDS.0, TS_PRIMARY_STATE_IDS.1),
+    primary_state_ids: arborist::U16s::at(tables, TS_PRIMARY_STATE_IDS.0, TS_PRIMARY_STATE_IDS.1),
     name: "vb_dotnet",
     reserved_words: arborist::U16s::EMPTY,
     max_reserved_word_set_size: COUNTS.max_reserved_word_set_size,
@@ -473,6 +476,7 @@ static LANGUAGE: arborist::Language = arborist::Language::new(arborist::Language
     supertype_map_slices: arborist::MapSlices::EMPTY,
     supertype_map_entries: arborist::U16s::EMPTY,
     metadata: arborist::LanguageMetadata { major_version: 0, minor_version: 2, patch_version: 0 },
+})
 });
 
 pub fn language() -> &'static arborist::Language {

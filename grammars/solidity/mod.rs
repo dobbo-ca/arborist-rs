@@ -620,7 +620,8 @@ pub const TS_PARSE_ACTIONS: (usize, usize) = (435264, 2991);
 pub static SYMBOL_NAMES: &[&str] = &["end", "identifier", "pragma", "||", "-", "solidity", "pragma_value_token1", "solidity_version", "<=", "<", "^", ">", ">=", "~", "=", "import", "from", "*", "{", ",", "}", "as", "type", "is", "constant", "abstract", "contract", "error", "(", ")", "interface", "library", "layout", "at", "struct", "enum", "event", "anonymous", "indexed", "&", "|", "+", "/", "%", "==", "!=", "using", "for", "global", "assembly", "\"evmasm\"", ":", "yul_leave", "break", "continue", ".", "yul_decimal_number", "yul_hex_number", "true", "false", "hex", "\"", "_", "'", "let", ":=", "if", "switch", "default", "case", "function", "->", "stop", "add", "sub", "mul", "div", "sdiv", "mod", "smod", "exp", "not", "lt", "gt", "slt", "sgt", "eq", "iszero", "and", "or", "xor", "byte", "shl", "shr", "sar", "addmod", "mulmod", "signextend", "keccak256", "pop", "mload", "mcopy", "tload", "tstore", "mstore", "mstore8", "sload", "sstore", "msize", "gas", "address", "balance", "selfbalance", "caller", "callvalue", "calldataload", "calldatasize", "calldatacopy", "extcodesize", "extcodecopy", "returndatasize", "returndatacopy", "extcodehash", "create", "create2", "call", "callcode", "delegatecall", "staticcall", "return", "revert", "selfdestruct", "invalid", "log0", "log1", "log2", "log3", "log4", "chainid", "origin", "gasprice", "blockhash", "blobhash", "basefee", "blobfee", "coinbase", "timestamp", "number", "difficulty", "gaslimit", "prevrandao", "blobbasefee", "unchecked", "memory", "storage", "calldata", "var", "else", "while", "do", "try", "returns", "catch", "emit", "public", "internal", "private", "external", "pure", "view", "payable", "transient", "immutable", "override", "modifier", "constructor", "fallback", "receive", "virtual", "?", "new", "[", "]", "&&", "<<", ">>", "**", "delete", "!", "++", "--", "+=", "-=", "*=", "/=", "%=", "^=", "&=", "|=", ">>=", "<<=", "mapping", "=>", "bool", "string", "int", "int8", "int16", "int24", "int32", "int40", "int48", "int56", "int64", "int72", "int80", "int88", "int96", "int104", "int112", "int120", "int128", "int136", "int144", "int152", "int160", "int168", "int176", "int184", "int192", "int200", "int208", "int216", "int224", "int232", "int240", "int248", "int256", "uint", "uint8", "uint16", "uint24", "uint32", "uint40", "uint48", "uint56", "uint64", "uint72", "uint80", "uint88", "uint96", "uint104", "uint112", "uint120", "uint128", "uint136", "uint144", "uint152", "uint160", "uint168", "uint176", "uint184", "uint192", "uint200", "uint208", "uint216", "uint224", "uint232", "uint240", "uint248", "uint256", "bytes", "bytes1", "bytes2", "bytes3", "bytes4", "bytes5", "bytes6", "bytes7", "bytes8", "bytes9", "bytes10", "bytes11", "bytes12", "bytes13", "bytes14", "bytes15", "bytes16", "bytes17", "bytes18", "bytes19", "bytes20", "bytes21", "bytes22", "bytes23", "bytes24", "bytes25", "bytes26", "bytes27", "bytes28", "bytes29", "bytes30", "bytes31", "bytes32", "fixed", "_fixed_token1", "ufixed", "_ufixed_token1", ";", "_decimal_number_token1", "_decimal_number_token2", "_hex_number_token1", "_hex_digit", "wei", "szabo", "finney", "gwei", "ether", "seconds", "minutes", "hours", "days", "weeks", "years", "_escape_sequence", "_single_quoted_unicode_char_token1", "_double_quoted_unicode_char_token1", "unicode", "comment", "source_file", "_source_unit", "_directive", "pragma_directive", "solidity_pragma_token", "any_pragma_token", "_solidity", "pragma_value", "_pragma_version_constraint", "solidity_version_comparison_operator", "import_directive", "_source_import", "_import_clause", "_from_clause", "_single_import", "_multiple_import", "_import_declaration", "_import_alias", "_declaration", "user_defined_type_definition", "constant_variable_declaration", "contract_declaration", "error_declaration", "error_parameter", "interface_declaration", "library_declaration", "_class_heritage", "layout_specifier", "inheritance_specifier", "contract_body", "_contract_member", "struct_declaration", "struct_member", "struct_body", "enum_declaration", "enum_body", "event_definition", "_event_parameter_list", "event_parameter", "user_definable_operator", "using_directive", "using_alias", "any_source_type", "statement", "assembly_statement", "assembly_flags", "_yul_statement", "yul_label", "yul_break", "yul_continue", "yul_identifier", "_yul_expression", "yul_path", "_yul_literal", "yul_string_literal", "yul_boolean", "yul_hex_string_literal", "yul_block", "yul_variable_declaration", "_yul_assignment_operator", "yul_assignment", "yul_function_call", "yul_if_statement", "yul_for_statement", "yul_switch_statement", "yul_function_definition", "yul_evm_builtin", "block_statement", "variable_declaration_statement", "variable_declaration", "variable_declaration_tuple", "expression_statement", "if_statement", "for_statement", "while_statement", "do_while_statement", "continue_statement", "break_statement", "revert_statement", "try_statement", "catch_clause", "return_statement", "emit_statement", "state_variable_declaration", "visibility", "state_mutability", "state_location", "override_specifier", "modifier_definition", "constructor_definition", "fallback_receive_definition", "function_definition", "return_type_definition", "modifier_invocation", "_call_arguments", "call_argument", "call_struct_argument", "function_body", "expression", "_primary_expression", "type_cast_expression", "ternary_expression", "new_expression", "tuple_expression", "inline_array_expression", "binary_expression", "unary_expression", "update_expression", "member_expression", "array_access", "slice_access", "struct_expression", "struct_field_assignment", "parenthesized_expression", "assignment_expression", "augmented_assignment_expression", "call_expression", "payable_conversion_expression", "meta_type_expression", "type_name", "_array_type", "_function_type", "_parameter_list", "_return_parameters", "return_parameter", "parameter", "_storage_location", "user_defined_type", "_identifier_path", "_mapping", "_mapping_key", "primitive_type", "_int", "_uint", "_bytes", "_fixed", "_ufixed", "_semicolon", "_literal", "string_literal", "number_literal", "_decimal_number", "_hex_number", "number_unit", "true", "false", "boolean_literal", "hex_string_literal", "_single_quoted_unicode_char", "_double_quoted_unicode_char", "unicode_string_literal", "string", "_string_immediate_elt_inside_double_quote", "_string_immediate_elt_inside_quote", "source_file_repeat1", "solidity_pragma_token_repeat1", "_multiple_import_repeat1", "contract_declaration_repeat1", "error_declaration_repeat1", "_class_heritage_repeat1", "contract_body_repeat1", "struct_body_repeat1", "enum_body_repeat1", "_event_parameter_list_repeat1", "using_directive_repeat1", "assembly_statement_repeat1", "assembly_flags_repeat1", "yul_path_repeat1", "yul_hex_string_literal_repeat1", "yul_variable_declaration_repeat1", "yul_assignment_repeat1", "yul_function_call_repeat1", "yul_switch_statement_repeat1", "block_statement_repeat1", "variable_declaration_tuple_repeat1", "variable_declaration_tuple_repeat2", "try_statement_repeat1", "state_variable_declaration_repeat1", "override_specifier_repeat1", "modifier_definition_repeat1", "constructor_definition_repeat1", "fallback_receive_definition_repeat1", "function_definition_repeat1", "_call_arguments_repeat1", "call_argument_repeat1", "tuple_expression_repeat1", "inline_array_expression_repeat1", "struct_expression_repeat1", "_function_type_repeat1", "_parameter_list_repeat1", "_return_parameters_repeat1", "_identifier_path_repeat1", "string_literal_repeat1", "hex_string_literal_repeat1", "unicode_string_literal_repeat1", "unicode_string_literal_repeat2", "unicode_string_literal_repeat3", "string_repeat1", "string_repeat2", "enum_value", "revert_arguments", "type_alias"];
 pub static FIELD_NAMES: &[&str] = &["", "alias", "ancestor", "ancestor_arguments", "argument", "attempt", "base", "body", "condition", "else", "error", "from", "function", "import_name", "index", "initial", "key_identifier", "key_type", "left", "location", "name", "object", "operator", "parameters", "property", "return_type", "right", "source", "to", "type", "update", "value", "value_identifier", "value_type", "version_constraint", "visibility"];
 
-const TABLES: &[u8] = include_bytes!("tables.bin");
+const TABLES: &[u8] = include_bytes!("tables.deflate");
+const TABLES_LEN: usize = 459192;
 
 #[rustfmt::skip]
 mod lex;
@@ -633,7 +634,9 @@ fn lex_keywords_main(l: &mut arborist::Lexer<'_>, state: u16) -> bool {
     lex::lex_keywords(l, state)
 }
 
-static LANGUAGE: arborist::Language = arborist::Language::new(arborist::LanguageTables {
+static LANGUAGE: std::sync::LazyLock<arborist::Language> = std::sync::LazyLock::new(|| {
+let tables = crate::inflate(TABLES, TABLES_LEN);
+arborist::Language::new(arborist::LanguageTables {
     abi_version: COUNTS.abi_version,
     symbol_count: COUNTS.symbol_count,
     alias_count: COUNTS.alias_count,
@@ -644,19 +647,19 @@ static LANGUAGE: arborist::Language = arborist::Language::new(arborist::Language
     production_id_count: COUNTS.production_id_count,
     field_count: COUNTS.field_count,
     max_alias_sequence_length: COUNTS.max_alias_sequence_length,
-    parse_table: arborist::U16s::at(TABLES, TS_PARSE_TABLE.0, TS_PARSE_TABLE.1),
-    small_parse_table: arborist::U16s::at(TABLES, TS_SMALL_PARSE_TABLE.0, TS_SMALL_PARSE_TABLE.1),
-    small_parse_table_map: arborist::U32s::at(TABLES, TS_SMALL_PARSE_TABLE_MAP.0, TS_SMALL_PARSE_TABLE_MAP.1),
-    parse_actions: arborist::ParseActions::at(TABLES, TS_PARSE_ACTIONS.0, TS_PARSE_ACTIONS.1),
+    parse_table: arborist::U16s::at(tables, TS_PARSE_TABLE.0, TS_PARSE_TABLE.1),
+    small_parse_table: arborist::U16s::at(tables, TS_SMALL_PARSE_TABLE.0, TS_SMALL_PARSE_TABLE.1),
+    small_parse_table_map: arborist::U32s::at(tables, TS_SMALL_PARSE_TABLE_MAP.0, TS_SMALL_PARSE_TABLE_MAP.1),
+    parse_actions: arborist::ParseActions::at(tables, TS_PARSE_ACTIONS.0, TS_PARSE_ACTIONS.1),
     symbol_names: SYMBOL_NAMES,
     field_names: FIELD_NAMES,
-    field_map_slices: arborist::MapSlices::at(TABLES, TS_FIELD_MAP_SLICES.0, TS_FIELD_MAP_SLICES.1),
-    field_map_entries: arborist::FieldMapEntries::at(TABLES, TS_FIELD_MAP_ENTRIES.0, TS_FIELD_MAP_ENTRIES.1),
-    symbol_metadata: arborist::SymbolMetadatas::at(TABLES, TS_SYMBOL_METADATA.0, TS_SYMBOL_METADATA.1),
-    public_symbol_map: arborist::U16s::at(TABLES, TS_SYMBOL_MAP.0, TS_SYMBOL_MAP.1),
-    alias_map: arborist::U16s::at(TABLES, TS_NON_TERMINAL_ALIAS_MAP.0, TS_NON_TERMINAL_ALIAS_MAP.1),
-    alias_sequences: arborist::U16s::at(TABLES, TS_ALIAS_SEQUENCES.0, TS_ALIAS_SEQUENCES.1),
-    lex_modes: arborist::LexModes::at(TABLES, TS_LEX_MODES.0, TS_LEX_MODES.1),
+    field_map_slices: arborist::MapSlices::at(tables, TS_FIELD_MAP_SLICES.0, TS_FIELD_MAP_SLICES.1),
+    field_map_entries: arborist::FieldMapEntries::at(tables, TS_FIELD_MAP_ENTRIES.0, TS_FIELD_MAP_ENTRIES.1),
+    symbol_metadata: arborist::SymbolMetadatas::at(tables, TS_SYMBOL_METADATA.0, TS_SYMBOL_METADATA.1),
+    public_symbol_map: arborist::U16s::at(tables, TS_SYMBOL_MAP.0, TS_SYMBOL_MAP.1),
+    alias_map: arborist::U16s::at(tables, TS_NON_TERMINAL_ALIAS_MAP.0, TS_NON_TERMINAL_ALIAS_MAP.1),
+    alias_sequences: arborist::U16s::at(tables, TS_ALIAS_SEQUENCES.0, TS_ALIAS_SEQUENCES.1),
+    lex_modes: arborist::LexModes::at(tables, TS_LEX_MODES.0, TS_LEX_MODES.1),
     lex_fn: lex_main,
     keyword_lex_fn: Some(lex_keywords_main),
     keyword_capture_token: COUNTS.keyword_capture_token,
@@ -665,7 +668,7 @@ static LANGUAGE: arborist::Language = arborist::Language::new(arborist::Language
         symbol_map: arborist::U16s::EMPTY,
         create: None,
     },
-    primary_state_ids: arborist::U16s::at(TABLES, TS_PRIMARY_STATE_IDS.0, TS_PRIMARY_STATE_IDS.1),
+    primary_state_ids: arborist::U16s::at(tables, TS_PRIMARY_STATE_IDS.0, TS_PRIMARY_STATE_IDS.1),
     name: "solidity",
     reserved_words: arborist::U16s::EMPTY,
     max_reserved_word_set_size: COUNTS.max_reserved_word_set_size,
@@ -674,6 +677,7 @@ static LANGUAGE: arborist::Language = arborist::Language::new(arborist::Language
     supertype_map_slices: arborist::MapSlices::EMPTY,
     supertype_map_entries: arborist::U16s::EMPTY,
     metadata: arborist::LanguageMetadata { major_version: 1, minor_version: 2, patch_version: 13 },
+})
 });
 
 pub fn language() -> &'static arborist::Language {
