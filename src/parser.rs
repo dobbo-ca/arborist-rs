@@ -46,6 +46,10 @@ const DEBUG_BUFFER_SIZE: usize = SERIALIZATION_BUFFER_SIZE;
 const VISITS_PER_WORK: u64 = 8;
 const FREE_VISITS: u64 = 1 << 24;
 
+/// `lex` remembers a skip over an error from this step on. Most skips are shorter, and to step
+/// over them again costs less than to remember them.
+const SHORT_SKIP: u32 = 4;
+
 /// The `work_per_byte` of `Limits::default()`, which `Parser::parse` uses: 16 times the most
 /// work per byte of any valid input the ignored test `work_census` measures (8, over the regress
 /// corpus and the suite's large inputs).
@@ -729,6 +733,7 @@ impl Parser {
         let mut external_scanner_state_changed = false;
         // Whether the rest of the skip is that of error_skip.
         let mut known_skip = false;
+        let mut skip_steps = 0u32;
         lexer.reset(start_position);
 
         loop {
@@ -826,8 +831,6 @@ impl Parser {
                     lb(lexer).s("skip_unrecognized_character").log(lexer);
                 }
                 skipped_error = true;
-                let scanner_state = self.tree.pool.ext_range(external_token);
-                self.new_error_skip.restart(scanner_state);
                 error_start_position = lexer.state.token_start_position;
                 error_end_position = lexer.state.token_start_position;
                 first_error_character = lexer.lookahead;
@@ -841,7 +844,12 @@ impl Parser {
                 lexer.advance(false);
             }
 
-            if !known_skip {
+            skip_steps += 1;
+            if skip_steps == SHORT_SKIP {
+                let scanner_state = self.tree.pool.ext_range(external_token);
+                self.new_error_skip.restart(scanner_state);
+            }
+            if skip_steps >= SHORT_SKIP && !known_skip {
                 known_skip = self.error_skip_step(lexer, external_token);
             }
             if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
@@ -851,7 +859,9 @@ impl Parser {
         }
 
         let result = if skipped_error {
-            lookahead_end_byte = self.error_skip_end(known_skip, lookahead_end_byte);
+            if skip_steps >= SHORT_SKIP {
+                lookahead_end_byte = self.error_skip_end(known_skip, lookahead_end_byte);
+            }
             let padding = length_sub(error_start_position, start_position);
             let size = length_sub(error_end_position, error_start_position);
             let lookahead_bytes = lookahead_end_byte.wrapping_sub(error_end_position.bytes);
