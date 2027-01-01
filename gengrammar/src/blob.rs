@@ -1,4 +1,4 @@
-//! `tables.bin` writer and the checks of the `TSLanguage` initialiser (port of the tables and
+//! Tables blob (`tables.deflate` once compressed) writer and the checks of the `TSLanguage` initialiser (port of the tables and
 //! language parts of `emit.go`).
 
 use std::collections::HashMap;
@@ -73,7 +73,7 @@ pub struct LangInfo {
     pub metadata: [i64; 3],
 }
 
-/// One table in `tables.bin`.
+/// One table in the tables blob.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Section {
     pub name: String,
@@ -457,7 +457,7 @@ fn widths(ctype: &str) -> &'static [usize] {
     }
 }
 
-/// The `tables.bin` of a grammar that `check_language` accepted: every referenced table that is
+/// The tables blob of a grammar that `check_language` accepted: every referenced table that is
 /// not a `char*` or `TSCharacterRange` table, in `g.order`, each padded to 8 bytes.
 pub fn write_blob(g: &Grammar, info: &LangInfo) -> Blob {
     let mut b = Blob::default();

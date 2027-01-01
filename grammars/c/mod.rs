@@ -459,7 +459,8 @@ pub const TS_PARSE_ACTIONS: (usize, usize) = (488736, 5281);
 pub static SYMBOL_NAMES: &[&str] = &["end", "identifier", "#include", "preproc_include_token2", "#define", "(", "...", ",", ")", "#if", "\n", "#endif", "#ifdef", "#ifndef", "#else", "#elif", "#elifdef", "#elifndef", "preproc_arg", "preproc_directive", "(", "defined", "!", "~", "-", "+", "*", "/", "%", "||", "&&", "|", "^", "&", "==", "!=", ">", ">=", "<=", "<", "<<", ">>", ";", "__extension__", "typedef", "extern", "__attribute__", "__attribute", "::", "[[", "]]", "__declspec", "__based", "__cdecl", "__clrcall", "__stdcall", "__fastcall", "__thiscall", "__vectorcall", "ms_restrict_modifier", "ms_unsigned_ptr_modifier", "ms_signed_ptr_modifier", "_unaligned", "__unaligned", "{", "}", "signed", "unsigned", "long", "short", "[", "static", "]", "=", "auto", "register", "inline", "__inline", "__inline__", "__forceinline", "thread_local", "__thread", "const", "constexpr", "volatile", "restrict", "__restrict__", "_Atomic", "_Noreturn", "noreturn", "_Nonnull", "alignas", "_Alignas", "primitive_type", "enum", ":", "struct", "union", "if", "else", "switch", "case", "default", "while", "do", "for", "return", "break", "continue", "goto", "__try", "__except", "__finally", "__leave", "?", "*=", "/=", "%=", "+=", "-=", "<<=", ">>=", "&=", "^=", "|=", "--", "++", "sizeof", "__alignof__", "__alignof", "_alignof", "alignof", "_Alignof", "offsetof", "_Generic", "asm", "__asm__", "__asm", "__volatile__", ".", "->", "number_literal", "L'", "u'", "U'", "u8'", "'", "character", "L\"", "u\"", "U\"", "u8\"", "\"", "string_content", "escape_sequence", "system_lib_string", "true", "false", "NULL", "nullptr", "comment", "translation_unit", "_top_level_item", "_block_item", "preproc_include", "preproc_def", "preproc_function_def", "preproc_params", "preproc_call", "preproc_if", "preproc_ifdef", "preproc_else", "preproc_elif", "preproc_elifdef", "preproc_if", "preproc_ifdef", "preproc_else", "preproc_elif", "preproc_elifdef", "preproc_if", "preproc_ifdef", "preproc_else", "preproc_elif", "preproc_elifdef", "preproc_if", "preproc_ifdef", "preproc_else", "preproc_elif", "preproc_elifdef", "_preproc_expression", "parenthesized_expression", "preproc_defined", "unary_expression", "call_expression", "argument_list", "binary_expression", "function_definition", "function_definition", "declaration", "type_definition", "_type_definition_type", "_type_definition_declarators", "_declaration_modifiers", "_declaration_specifiers", "linkage_specification", "attribute_specifier", "attribute", "attribute_declaration", "ms_declspec_modifier", "ms_based_modifier", "ms_call_modifier", "ms_unaligned_ptr_modifier", "ms_pointer_modifier", "declaration_list", "_declarator", "_declaration_declarator", "_field_declarator", "_type_declarator", "_abstract_declarator", "parenthesized_declarator", "parenthesized_declarator", "parenthesized_declarator", "abstract_parenthesized_declarator", "attributed_declarator", "attributed_declarator", "attributed_declarator", "pointer_declarator", "pointer_declarator", "pointer_declarator", "abstract_pointer_declarator", "function_declarator", "function_declarator", "function_declarator", "function_declarator", "abstract_function_declarator", "function_declarator", "array_declarator", "array_declarator", "array_declarator", "abstract_array_declarator", "init_declarator", "compound_statement", "storage_class_specifier", "type_qualifier", "alignas_qualifier", "type_specifier", "sized_type_specifier", "enum_specifier", "enumerator_list", "struct_specifier", "union_specifier", "field_declaration_list", "_field_declaration_list_item", "field_declaration", "_field_declaration_declarator", "bitfield_clause", "enumerator", "variadic_parameter", "parameter_list", "parameter_list", "parameter_declaration", "attributed_statement", "statement", "_top_level_statement", "labeled_statement", "expression_statement", "expression_statement", "if_statement", "else_clause", "switch_statement", "case_statement", "while_statement", "do_statement", "for_statement", "_for_statement_body", "return_statement", "break_statement", "continue_statement", "goto_statement", "seh_try_statement", "seh_except_clause", "seh_finally_clause", "seh_leave_statement", "expression", "_string", "comma_expression", "conditional_expression", "assignment_expression", "pointer_expression", "unary_expression", "binary_expression", "update_expression", "cast_expression", "type_descriptor", "sizeof_expression", "alignof_expression", "offsetof_expression", "generic_expression", "subscript_expression", "call_expression", "gnu_asm_expression", "gnu_asm_qualifier", "gnu_asm_output_operand_list", "gnu_asm_output_operand", "gnu_asm_input_operand_list", "gnu_asm_input_operand", "gnu_asm_clobber_list", "gnu_asm_goto_list", "extension_expression", "argument_list", "field_expression", "compound_literal_expression", "parenthesized_expression", "initializer_list", "initializer_pair", "subscript_designator", "subscript_range_designator", "field_designator", "char_literal", "concatenated_string", "string_literal", "null", "_empty_declaration", "macro_type_specifier", "translation_unit_repeat1", "preproc_params_repeat1", "preproc_if_repeat1", "preproc_if_in_field_declaration_list_repeat1", "preproc_if_in_enumerator_list_repeat1", "preproc_if_in_enumerator_list_no_comma_repeat1", "preproc_argument_list_repeat1", "_old_style_function_definition_repeat1", "declaration_repeat1", "type_definition_repeat1", "_type_definition_type_repeat1", "_type_definition_declarators_repeat1", "_declaration_specifiers_repeat1", "attribute_declaration_repeat1", "attributed_declarator_repeat1", "pointer_declarator_repeat1", "function_declarator_repeat1", "array_declarator_repeat1", "sized_type_specifier_repeat1", "enumerator_list_repeat1", "_field_declaration_declarator_repeat1", "parameter_list_repeat1", "_old_style_parameter_list_repeat1", "case_statement_repeat1", "generic_expression_repeat1", "gnu_asm_expression_repeat1", "gnu_asm_output_operand_list_repeat1", "gnu_asm_input_operand_list_repeat1", "gnu_asm_clobber_list_repeat1", "gnu_asm_goto_list_repeat1", "argument_list_repeat1", "initializer_list_repeat1", "initializer_pair_repeat1", "char_literal_repeat1", "concatenated_string_repeat1", "string_literal_repeat1", "field_identifier", "statement_identifier", "type_identifier"];
 pub static FIELD_NAMES: &[&str] = &["", "alternative", "argument", "arguments", "assembly_code", "body", "clobbers", "condition", "consequence", "constraint", "declarator", "designator", "directive", "end", "field", "filter", "function", "goto_labels", "index", "initializer", "input_operands", "label", "left", "member", "name", "operand", "operator", "output_operands", "parameters", "path", "prefix", "register", "right", "size", "start", "symbol", "type", "underlying_type", "update", "value"];
 
-const TABLES: &[u8] = include_bytes!("tables.bin");
+const TABLES: &[u8] = include_bytes!("tables.deflate");
+const TABLES_LEN: usize = 530984;
 
 #[rustfmt::skip]
 mod lex;
@@ -472,7 +473,9 @@ fn lex_keywords_main(l: &mut arborist::Lexer<'_>, state: u16) -> bool {
     lex::lex_keywords(l, state)
 }
 
-static LANGUAGE: arborist::Language = arborist::Language::new(arborist::LanguageTables {
+static LANGUAGE: std::sync::LazyLock<arborist::Language> = std::sync::LazyLock::new(|| {
+let tables = crate::inflate(TABLES, TABLES_LEN);
+arborist::Language::new(arborist::LanguageTables {
     abi_version: COUNTS.abi_version,
     symbol_count: COUNTS.symbol_count,
     alias_count: COUNTS.alias_count,
@@ -483,19 +486,19 @@ static LANGUAGE: arborist::Language = arborist::Language::new(arborist::Language
     production_id_count: COUNTS.production_id_count,
     field_count: COUNTS.field_count,
     max_alias_sequence_length: COUNTS.max_alias_sequence_length,
-    parse_table: arborist::U16s::at(TABLES, TS_PARSE_TABLE.0, TS_PARSE_TABLE.1),
-    small_parse_table: arborist::U16s::at(TABLES, TS_SMALL_PARSE_TABLE.0, TS_SMALL_PARSE_TABLE.1),
-    small_parse_table_map: arborist::U32s::at(TABLES, TS_SMALL_PARSE_TABLE_MAP.0, TS_SMALL_PARSE_TABLE_MAP.1),
-    parse_actions: arborist::ParseActions::at(TABLES, TS_PARSE_ACTIONS.0, TS_PARSE_ACTIONS.1),
+    parse_table: arborist::U16s::at(tables, TS_PARSE_TABLE.0, TS_PARSE_TABLE.1),
+    small_parse_table: arborist::U16s::at(tables, TS_SMALL_PARSE_TABLE.0, TS_SMALL_PARSE_TABLE.1),
+    small_parse_table_map: arborist::U32s::at(tables, TS_SMALL_PARSE_TABLE_MAP.0, TS_SMALL_PARSE_TABLE_MAP.1),
+    parse_actions: arborist::ParseActions::at(tables, TS_PARSE_ACTIONS.0, TS_PARSE_ACTIONS.1),
     symbol_names: SYMBOL_NAMES,
     field_names: FIELD_NAMES,
-    field_map_slices: arborist::MapSlices::at(TABLES, TS_FIELD_MAP_SLICES.0, TS_FIELD_MAP_SLICES.1),
-    field_map_entries: arborist::FieldMapEntries::at(TABLES, TS_FIELD_MAP_ENTRIES.0, TS_FIELD_MAP_ENTRIES.1),
-    symbol_metadata: arborist::SymbolMetadatas::at(TABLES, TS_SYMBOL_METADATA.0, TS_SYMBOL_METADATA.1),
-    public_symbol_map: arborist::U16s::at(TABLES, TS_SYMBOL_MAP.0, TS_SYMBOL_MAP.1),
-    alias_map: arborist::U16s::at(TABLES, TS_NON_TERMINAL_ALIAS_MAP.0, TS_NON_TERMINAL_ALIAS_MAP.1),
-    alias_sequences: arborist::U16s::at(TABLES, TS_ALIAS_SEQUENCES.0, TS_ALIAS_SEQUENCES.1),
-    lex_modes: arborist::LexModes::at(TABLES, TS_LEX_MODES.0, TS_LEX_MODES.1),
+    field_map_slices: arborist::MapSlices::at(tables, TS_FIELD_MAP_SLICES.0, TS_FIELD_MAP_SLICES.1),
+    field_map_entries: arborist::FieldMapEntries::at(tables, TS_FIELD_MAP_ENTRIES.0, TS_FIELD_MAP_ENTRIES.1),
+    symbol_metadata: arborist::SymbolMetadatas::at(tables, TS_SYMBOL_METADATA.0, TS_SYMBOL_METADATA.1),
+    public_symbol_map: arborist::U16s::at(tables, TS_SYMBOL_MAP.0, TS_SYMBOL_MAP.1),
+    alias_map: arborist::U16s::at(tables, TS_NON_TERMINAL_ALIAS_MAP.0, TS_NON_TERMINAL_ALIAS_MAP.1),
+    alias_sequences: arborist::U16s::at(tables, TS_ALIAS_SEQUENCES.0, TS_ALIAS_SEQUENCES.1),
+    lex_modes: arborist::LexModes::at(tables, TS_LEX_MODES.0, TS_LEX_MODES.1),
     lex_fn: lex_main,
     keyword_lex_fn: Some(lex_keywords_main),
     keyword_capture_token: COUNTS.keyword_capture_token,
@@ -504,15 +507,16 @@ static LANGUAGE: arborist::Language = arborist::Language::new(arborist::Language
         symbol_map: arborist::U16s::EMPTY,
         create: None,
     },
-    primary_state_ids: arborist::U16s::at(TABLES, TS_PRIMARY_STATE_IDS.0, TS_PRIMARY_STATE_IDS.1),
+    primary_state_ids: arborist::U16s::at(tables, TS_PRIMARY_STATE_IDS.0, TS_PRIMARY_STATE_IDS.1),
     name: "c",
     reserved_words: arborist::U16s::EMPTY,
     max_reserved_word_set_size: COUNTS.max_reserved_word_set_size,
     supertype_count: COUNTS.supertype_count,
-    supertype_symbols: arborist::U16s::at(TABLES, TS_SUPERTYPE_SYMBOLS.0, TS_SUPERTYPE_SYMBOLS.1),
-    supertype_map_slices: arborist::MapSlices::at(TABLES, TS_SUPERTYPE_MAP_SLICES.0, TS_SUPERTYPE_MAP_SLICES.1),
-    supertype_map_entries: arborist::U16s::at(TABLES, TS_SUPERTYPE_MAP_ENTRIES.0, TS_SUPERTYPE_MAP_ENTRIES.1),
+    supertype_symbols: arborist::U16s::at(tables, TS_SUPERTYPE_SYMBOLS.0, TS_SUPERTYPE_SYMBOLS.1),
+    supertype_map_slices: arborist::MapSlices::at(tables, TS_SUPERTYPE_MAP_SLICES.0, TS_SUPERTYPE_MAP_SLICES.1),
+    supertype_map_entries: arborist::U16s::at(tables, TS_SUPERTYPE_MAP_ENTRIES.0, TS_SUPERTYPE_MAP_ENTRIES.1),
     metadata: arborist::LanguageMetadata { major_version: 0, minor_version: 24, patch_version: 2 },
+})
 });
 
 pub fn language() -> &'static arborist::Language {

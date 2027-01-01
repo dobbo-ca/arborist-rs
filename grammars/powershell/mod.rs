@@ -492,7 +492,8 @@ pub const TS_EXTERNAL_SCANNER_STATES: (usize, usize) = (600680, 2);
 pub static SYMBOL_NAMES: &[&str] = &["end", "comment", "decimal_integer_literal", "hexadecimal_integer_literal", "real_literal", "expandable_string_literal_token1", "expandable_string_literal_token2", "expandable_string_literal_token3", "expandable_string_literal_token4", "\"\"", "$", "expandable_string_literal_token5", "expandable_here_string_literal_token1", "expandable_here_string_literal_token2", "expandable_here_string_literal_token3", "expandable_here_string_literal_token4", "expandable_here_string_literal_token5", "verbatim_string_characters", "verbatim_here_string_characters", "simple_name", "type_identifier", ".", "[", "=", "!=", "+=", "*=", "/=", "%=", "-=", ">", ">>", "2>", "2>>", "3>", "3>>", "4>", "4>>", "5>", "5>>", "6>", "6>>", "*>", "*>>", "<", "*>&1", "2>&1", "3>&1", "4>&1", "5>&1", "6>&1", "*>&2", "1>&2", "3>&2", "4>&2", "5>&2", "6>&2", "-as", "-ccontains", "-ceq", "-cge", "-cgt", "-cle", "-clike", "-clt", "-cmatch", "-cne", "-cnotcontains", "-cnotlike", "-cnotmatch", "-contains", "-creplace", "-csplit", "-eq", "-ge", "-gt", "-icontains", "-ieq", "-ige", "-igt", "-ile", "-ilike", "-ilt", "-imatch", "-in", "-ine", "-inotcontains", "-inotlike", "-inotmatch", "-ireplace", "-is", "-isnot", "-isplit", "-join", "-le", "-like", "-lt", "-match", "-ne", "-notcontains", "-notin", "-notlike", "-notmatch", "-replace", "-shl", "-shr", "-split", "-f", "$$", "$^", "$?", "$_", "variable_token1", "variable_token2", "braced_variable", "generic_token", "_command_token", "command_parameter", "_verbatim_command_argument_chars_token1", "_verbatim_command_argument_chars_token2", "_verbatim_command_argument_chars_token3", ";", "param", "(", ")", ",", "dynamicparam", "begin", "process", "end", "{", "}", "if", "elseif", "else", "switch", "-regex", "-wildcard", "-exact", "-casesensitive", "-parallel", "-file", "foreach", "in", "for", "for_statement_token2", "while", "do", "until", "function", "filter", "workflow", "break", "continue", "throw", "return", "exit", "label", "trap", "try", "catch", "finally", "data", "-supportedcommand", "inlinescript", "parallel", "sequence", "&&", "||", "|", "&", "_expandable_string_literal_immediate_token1", "_expandable_string_literal_immediate_token2", "_expandable_string_literal_immediate_token3", "\"\"", "$", "\"", "_string_literal_immediate_token1", "'", "command_name_token1", "command_name_token2", "command_name_token3", "command_name_token4", "command_name_token5", "command_name_token6", "command_name_token7", "command_name_token8", "command_name_token9", "command_name_token10", "command_name_token11", "command_name_token12", "command_name_token13", "command_name_token14", "command_name_token15", "command_name_token16", "command_name_token17", "command_name_token18", "command_name_token19", "\"", "'", "''", "path_command_name_token", "stop_parsing", " ", ":", "--%", "class_attribute_token1", "class_attribute_token2", "class_statement_token1", "enum_statement_token1", "-and", "-or", "-xor", "-band", "-bor", "-bxor", "+", "-", "/", "\\", "%", "*", "..", "-not", "!", "-bnot", "++", "--", "$(", "@(", "@{", ".", "::", "]", "invokation_foreach_expression_token1", "_statement_terminator", "program", "_literal", "integer_literal", "string_literal", "expandable_string_literal", "expandable_here_string_literal", "type_name", "array_type_name", "generic_type_name", "assignement_operator", "file_redirection_operator", "merging_redirection_operator", "comparison_operator", "format_operator", "variable", "_verbatim_command_argument_chars", "script_block", "param_block", "parameter_list", "script_parameter", "script_parameter_default", "script_block_body", "named_block_list", "named_block", "block_name", "statement_block", "statement_list", "_statement", "empty_statement", "if_statement", "elseif_clauses", "elseif_clause", "else_clause", "_labeled_statement", "switch_statement", "switch_parameters", "switch_parameter", "switch_condition", "switch_filename", "switch_body", "switch_clauses", "switch_clause", "switch_clause_condition", "foreach_statement", "foreach_parameter", "for_statement", "for_initializer", "for_condition", "for_iterator", "while_statement", "while_condition", "do_statement", "function_statement", "function_name", "function_parameter_declaration", "flow_control_statement", "label_expression", "trap_statement", "try_statement", "catch_clauses", "catch_clause", "catch_type_list", "finally_clause", "data_statement", "data_name", "data_commands_allowed", "data_commands_list", "data_command", "inlinescript_statement", "parallel_statement", "sequence_statement", "pipeline", "pipeline_chain", "pipeline_chain_tail", "left_assignment_expression", "assignment_expression", "_pipeline_tail", "command", "command_invokation_operator", "_expandable_string_literal_immediate", "_string_literal_immediate", "command_name", "path_command_name", "command_name_expr", "command_elements", "_command_element", "command_argument_sep", "_command_argument", "verbatim_command_argument", "redirections", "redirection", "redirected_file_name", "class_attribute", "class_property_definition", "class_method_parameter", "class_method_parameter_list", "class_method_definition", "class_statement", "enum_statement", "enum_member", "_expression", "logical_expression", "bitwise_expression", "comparison_expression", "additive_expression", "multiplicative_expression", "format_expression", "range_expression", "array_literal_expression", "unary_expression", "expression_with_unary_operator", "pre_increment_expression", "pre_decrement_expression", "cast_expression", "_primary_expression", "_value", "parenthesized_expression", "sub_expression", "array_expression", "script_block_expression", "hash_literal_expression", "hash_literal_body", "hash_entry", "key_expression", "post_increment_expression", "post_decrement_expression", "member_access", "member_name", "element_access", "invokation_expression", "invokation_foreach_expression", "argument_list", "argument_expression_list", "argument_expression", "logical_argument_expression", "bitwise_argument_expression", "comparison_argument_expression", "additive_argument_expression", "multiplicative_argument_expression", "format_argument_expression", "range_argument_expression", "type_literal", "type_spec", "dimension", "generic_type_arguments", "attribute_list", "attribute", "attribute_name", "attribute_arguments", "attribute_argument", "expandable_string_literal_repeat1", "expandable_string_literal_repeat2", "expandable_here_string_literal_repeat1", "script_block_repeat1", "parameter_list_repeat1", "named_block_list_repeat1", "statement_list_repeat1", "elseif_clauses_repeat1", "switch_parameters_repeat1", "switch_clauses_repeat1", "catch_clauses_repeat1", "catch_type_list_repeat1", "data_commands_list_repeat1", "pipeline_repeat1", "_expandable_string_literal_immediate_repeat1", "_expandable_string_literal_immediate_repeat2", "command_name_repeat1", "path_command_name_repeat1", "command_elements_repeat1", "command_argument_sep_repeat1", "redirections_repeat1", "class_property_definition_repeat1", "class_method_parameter_list_repeat1", "class_statement_repeat1", "class_statement_repeat2", "enum_statement_repeat1", "array_literal_expression_repeat1", "hash_literal_body_repeat1", "argument_expression_list_repeat1", "dimension_repeat1", "generic_type_arguments_repeat1", "attribute_list_repeat1", "attribute_arguments_repeat1"];
 pub static FIELD_NAMES: &[&str] = &["", "argument_expression_list", "command_elements", "command_name", "condition", "else_clause", "elseif_clauses", "for_condition", "for_initializer", "for_iterator", "named_block_list", "script_block_body", "statement_list", "statements", "value"];
 
-const TABLES: &[u8] = include_bytes!("tables.bin");
+const TABLES: &[u8] = include_bytes!("tables.deflate");
+const TABLES_LEN: usize = 600688;
 
 #[rustfmt::skip]
 mod lex;
@@ -503,7 +504,9 @@ fn lex_main(l: &mut arborist::Lexer<'_>, state: u16) -> bool {
     lex::lex(l, state)
 }
 
-static LANGUAGE: arborist::Language = arborist::Language::new(arborist::LanguageTables {
+static LANGUAGE: std::sync::LazyLock<arborist::Language> = std::sync::LazyLock::new(|| {
+let tables = crate::inflate(TABLES, TABLES_LEN);
+arborist::Language::new(arborist::LanguageTables {
     abi_version: COUNTS.abi_version,
     symbol_count: COUNTS.symbol_count,
     alias_count: COUNTS.alias_count,
@@ -514,28 +517,28 @@ static LANGUAGE: arborist::Language = arborist::Language::new(arborist::Language
     production_id_count: COUNTS.production_id_count,
     field_count: COUNTS.field_count,
     max_alias_sequence_length: COUNTS.max_alias_sequence_length,
-    parse_table: arborist::U16s::at(TABLES, TS_PARSE_TABLE.0, TS_PARSE_TABLE.1),
-    small_parse_table: arborist::U16s::at(TABLES, TS_SMALL_PARSE_TABLE.0, TS_SMALL_PARSE_TABLE.1),
-    small_parse_table_map: arborist::U32s::at(TABLES, TS_SMALL_PARSE_TABLE_MAP.0, TS_SMALL_PARSE_TABLE_MAP.1),
-    parse_actions: arborist::ParseActions::at(TABLES, TS_PARSE_ACTIONS.0, TS_PARSE_ACTIONS.1),
+    parse_table: arborist::U16s::at(tables, TS_PARSE_TABLE.0, TS_PARSE_TABLE.1),
+    small_parse_table: arborist::U16s::at(tables, TS_SMALL_PARSE_TABLE.0, TS_SMALL_PARSE_TABLE.1),
+    small_parse_table_map: arborist::U32s::at(tables, TS_SMALL_PARSE_TABLE_MAP.0, TS_SMALL_PARSE_TABLE_MAP.1),
+    parse_actions: arborist::ParseActions::at(tables, TS_PARSE_ACTIONS.0, TS_PARSE_ACTIONS.1),
     symbol_names: SYMBOL_NAMES,
     field_names: FIELD_NAMES,
-    field_map_slices: arborist::MapSlices::at(TABLES, TS_FIELD_MAP_SLICES.0, TS_FIELD_MAP_SLICES.1),
-    field_map_entries: arborist::FieldMapEntries::at(TABLES, TS_FIELD_MAP_ENTRIES.0, TS_FIELD_MAP_ENTRIES.1),
-    symbol_metadata: arborist::SymbolMetadatas::at(TABLES, TS_SYMBOL_METADATA.0, TS_SYMBOL_METADATA.1),
-    public_symbol_map: arborist::U16s::at(TABLES, TS_SYMBOL_MAP.0, TS_SYMBOL_MAP.1),
-    alias_map: arborist::U16s::at(TABLES, TS_NON_TERMINAL_ALIAS_MAP.0, TS_NON_TERMINAL_ALIAS_MAP.1),
-    alias_sequences: arborist::U16s::at(TABLES, TS_ALIAS_SEQUENCES.0, TS_ALIAS_SEQUENCES.1),
-    lex_modes: arborist::LexModes::at(TABLES, TS_LEX_MODES.0, TS_LEX_MODES.1),
+    field_map_slices: arborist::MapSlices::at(tables, TS_FIELD_MAP_SLICES.0, TS_FIELD_MAP_SLICES.1),
+    field_map_entries: arborist::FieldMapEntries::at(tables, TS_FIELD_MAP_ENTRIES.0, TS_FIELD_MAP_ENTRIES.1),
+    symbol_metadata: arborist::SymbolMetadatas::at(tables, TS_SYMBOL_METADATA.0, TS_SYMBOL_METADATA.1),
+    public_symbol_map: arborist::U16s::at(tables, TS_SYMBOL_MAP.0, TS_SYMBOL_MAP.1),
+    alias_map: arborist::U16s::at(tables, TS_NON_TERMINAL_ALIAS_MAP.0, TS_NON_TERMINAL_ALIAS_MAP.1),
+    alias_sequences: arborist::U16s::at(tables, TS_ALIAS_SEQUENCES.0, TS_ALIAS_SEQUENCES.1),
+    lex_modes: arborist::LexModes::at(tables, TS_LEX_MODES.0, TS_LEX_MODES.1),
     lex_fn: lex_main,
     keyword_lex_fn: None,
     keyword_capture_token: COUNTS.keyword_capture_token,
     external_scanner: arborist::ExternalScannerInfo {
-        states: arborist::Bools::at(TABLES, TS_EXTERNAL_SCANNER_STATES.0, TS_EXTERNAL_SCANNER_STATES.1),
-        symbol_map: arborist::U16s::at(TABLES, TS_EXTERNAL_SCANNER_SYMBOL_MAP.0, TS_EXTERNAL_SCANNER_SYMBOL_MAP.1),
+        states: arborist::Bools::at(tables, TS_EXTERNAL_SCANNER_STATES.0, TS_EXTERNAL_SCANNER_STATES.1),
+        symbol_map: arborist::U16s::at(tables, TS_EXTERNAL_SCANNER_SYMBOL_MAP.0, TS_EXTERNAL_SCANNER_SYMBOL_MAP.1),
         create: Some(scanner::new),
     },
-    primary_state_ids: arborist::U16s::at(TABLES, TS_PRIMARY_STATE_IDS.0, TS_PRIMARY_STATE_IDS.1),
+    primary_state_ids: arborist::U16s::at(tables, TS_PRIMARY_STATE_IDS.0, TS_PRIMARY_STATE_IDS.1),
     name: "powershell",
     reserved_words: arborist::U16s::EMPTY,
     max_reserved_word_set_size: COUNTS.max_reserved_word_set_size,
@@ -544,6 +547,7 @@ static LANGUAGE: arborist::Language = arborist::Language::new(arborist::Language
     supertype_map_slices: arborist::MapSlices::EMPTY,
     supertype_map_entries: arborist::U16s::EMPTY,
     metadata: arborist::LanguageMetadata { major_version: 0, minor_version: 26, patch_version: 4 },
+})
 });
 
 pub fn language() -> &'static arborist::Language {

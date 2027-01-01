@@ -153,7 +153,7 @@ fn mod_rs_text() {
         "pub const TS_PARSE_ACTIONS: (usize, usize) = (48, 6);",
         "pub static SYMBOL_NAMES: &[&str] = &[\"end\", \"\\\"a?\", \"\"];",
         "pub static FIELD_NAMES: &[&str] = &[\"\", \"f\"];",
-        "const TABLES: &[u8] = include_bytes!(\"tables.bin\");",
+        "const TABLES: &[u8] = include_bytes!(\"tables.deflate\");",
     ] {
         assert!(t.lines().any(|l| l == line), "missing {line:?} in\n{t}");
     }

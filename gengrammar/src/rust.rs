@@ -57,7 +57,11 @@ pub fn mod_rs(hdr: &str, g: &Grammar, info: &LangInfo, blob: &Blob) -> String {
         names(g, &info.symbol_names),
         names(g, &info.field_names)
     ));
-    s.push_str("\nconst TABLES: &[u8] = include_bytes!(\"tables.bin\");\n");
+    s.push_str("\nconst TABLES: &[u8] = include_bytes!(\"tables.deflate\");\n");
+    s.push_str(&format!(
+        "const TABLES_LEN: usize = {};\n",
+        blob.bytes.len()
+    ));
     s.push_str(&language(g, info));
     s
 }
@@ -82,12 +86,12 @@ const TABLE_FIELDS: [(&str, &str, &str); 16] = [
     ("SupertypeMapEntries", "supertype_map_entries", "U16s"),
 ];
 
-/// `View::at(TABLES, T.0, T.1)` for the table behind `field`, or `View::EMPTY` if the grammar lacks it.
+/// `View::at(tables, T.0, T.1)` for the table behind `field`, or `View::EMPTY` if the grammar lacks it.
 fn view(info: &LangInfo, field: &str, ty: &str) -> String {
     match info.fields.iter().find(|f| f.0 == field) {
         Some((_, table)) => {
             let c = table.to_uppercase();
-            format!("arborist::{ty}::at(TABLES, {c}.0, {c}.1)")
+            format!("arborist::{ty}::at(tables, {c}.0, {c}.1)")
         }
         None => format!("arborist::{ty}::EMPTY"),
     }
@@ -105,7 +109,11 @@ fn language(g: &Grammar, info: &LangInfo) -> String {
     if keywords {
         s.push_str("\nfn lex_keywords_main(l: &mut arborist::Lexer<'_>, state: u16) -> bool {\n    lex::lex_keywords(l, state)\n}\n");
     }
-    s.push_str("\nstatic LANGUAGE: arborist::Language = arborist::Language::new(arborist::LanguageTables {\n");
+    s.push_str(
+        "\nstatic LANGUAGE: std::sync::LazyLock<arborist::Language> = std::sync::LazyLock::new(|| {\n",
+    );
+    s.push_str("let tables = crate::inflate(TABLES, TABLES_LEN);\n");
+    s.push_str("arborist::Language::new(arborist::LanguageTables {\n");
     let count = |s: &mut String, f: &str| s.push_str(&format!("    {f}: COUNTS.{f},\n"));
     for f in [
         "abi_version",
@@ -183,6 +191,6 @@ fn language(g: &Grammar, info: &LangInfo) -> String {
     s.push_str(&format!(
         "    metadata: arborist::LanguageMetadata {{ major_version: {a}, minor_version: {b}, patch_version: {c} }},\n"
     ));
-    s.push_str("});\n\npub fn language() -> &'static arborist::Language {\n    &LANGUAGE\n}\n");
+    s.push_str("})\n});\n\npub fn language() -> &'static arborist::Language {\n    &LANGUAGE\n}\n");
     s
 }

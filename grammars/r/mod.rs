@@ -227,7 +227,8 @@ pub const TS_EXTERNAL_SCANNER_STATES: (usize, usize) = (457376, 504);
 pub static SYMBOL_NAMES: &[&str] = &["end", "identifier", "\\", "function", "=", "if", "for", "in", "while", "repeat", "?", "~", "!", "+", "-", "<-", "<<-", ":=", "->", "->>", "|", "&", "||", "&&", "<", "<=", ">", ">=", "==", "!=", "*", "/", "**", "^", "special", "|>", ":", "$", "@", "::", ":::", "L", "i", "_hex_literal", "_number_literal", "'", "\"", "_single_quoted_string_content_token1", "_double_quoted_string_content_token1", "escape_sequence", "dots", "dot_dot_i", "return", "next", "break", "true", "false", "null", "inf", "nan", "NA", "NA_integer_", "NA_real_", "NA_complex_", "NA_character_", "comment", "comma", "_start", "_newline", "_semicolon", "_raw_string_literal", "else", "(", ")", "{", "}", "[", "]", "[[", "]]", "_error_sentinel", "program", "function_definition", "parameters", "parameter", "_parameter_with_default", "_parameter_without_default", "_parameter_name", "if_statement", "for_statement", "while_statement", "repeat_statement", "braced_expression", "parenthesized_expression", "call", "subset", "subset2", "arguments", "arguments", "arguments", "argument", "_argument_named", "_argument_unnamed", "_argument_value", "unary_operator", "binary_operator", "extract_operator", "namespace_operator", "integer", "complex", "float", "_float_literal", "string", "_single_quoted_string", "_double_quoted_string", "_single_quoted_string_content", "_double_quoted_string_content", "_argument_name_string_or_identifier_or_null", "na", "_expression", "_else", "_open_parenthesis", "_close_parenthesis", "_open_brace", "_close_brace", "_open_bracket", "_close_bracket", "_open_bracket2", "_close_bracket2", "program_repeat1", "function_definition_repeat1", "parameters_repeat1", "braced_expression_repeat1", "call_arguments_repeat1", "string_content"];
 pub static FIELD_NAMES: &[&str] = &["", "alternative", "argument", "arguments", "body", "close", "condition", "consequence", "content", "default", "function", "lhs", "name", "open", "operator", "parameter", "parameters", "rhs", "sequence", "value", "variable"];
 
-const TABLES: &[u8] = include_bytes!("tables.bin");
+const TABLES: &[u8] = include_bytes!("tables.deflate");
+const TABLES_LEN: usize = 457880;
 
 #[rustfmt::skip]
 mod lex;
@@ -242,7 +243,9 @@ fn lex_keywords_main(l: &mut arborist::Lexer<'_>, state: u16) -> bool {
     lex::lex_keywords(l, state)
 }
 
-static LANGUAGE: arborist::Language = arborist::Language::new(arborist::LanguageTables {
+static LANGUAGE: std::sync::LazyLock<arborist::Language> = std::sync::LazyLock::new(|| {
+let tables = crate::inflate(TABLES, TABLES_LEN);
+arborist::Language::new(arborist::LanguageTables {
     abi_version: COUNTS.abi_version,
     symbol_count: COUNTS.symbol_count,
     alias_count: COUNTS.alias_count,
@@ -253,28 +256,28 @@ static LANGUAGE: arborist::Language = arborist::Language::new(arborist::Language
     production_id_count: COUNTS.production_id_count,
     field_count: COUNTS.field_count,
     max_alias_sequence_length: COUNTS.max_alias_sequence_length,
-    parse_table: arborist::U16s::at(TABLES, TS_PARSE_TABLE.0, TS_PARSE_TABLE.1),
-    small_parse_table: arborist::U16s::at(TABLES, TS_SMALL_PARSE_TABLE.0, TS_SMALL_PARSE_TABLE.1),
-    small_parse_table_map: arborist::U32s::at(TABLES, TS_SMALL_PARSE_TABLE_MAP.0, TS_SMALL_PARSE_TABLE_MAP.1),
-    parse_actions: arborist::ParseActions::at(TABLES, TS_PARSE_ACTIONS.0, TS_PARSE_ACTIONS.1),
+    parse_table: arborist::U16s::at(tables, TS_PARSE_TABLE.0, TS_PARSE_TABLE.1),
+    small_parse_table: arborist::U16s::at(tables, TS_SMALL_PARSE_TABLE.0, TS_SMALL_PARSE_TABLE.1),
+    small_parse_table_map: arborist::U32s::at(tables, TS_SMALL_PARSE_TABLE_MAP.0, TS_SMALL_PARSE_TABLE_MAP.1),
+    parse_actions: arborist::ParseActions::at(tables, TS_PARSE_ACTIONS.0, TS_PARSE_ACTIONS.1),
     symbol_names: SYMBOL_NAMES,
     field_names: FIELD_NAMES,
-    field_map_slices: arborist::MapSlices::at(TABLES, TS_FIELD_MAP_SLICES.0, TS_FIELD_MAP_SLICES.1),
-    field_map_entries: arborist::FieldMapEntries::at(TABLES, TS_FIELD_MAP_ENTRIES.0, TS_FIELD_MAP_ENTRIES.1),
-    symbol_metadata: arborist::SymbolMetadatas::at(TABLES, TS_SYMBOL_METADATA.0, TS_SYMBOL_METADATA.1),
-    public_symbol_map: arborist::U16s::at(TABLES, TS_SYMBOL_MAP.0, TS_SYMBOL_MAP.1),
-    alias_map: arborist::U16s::at(TABLES, TS_NON_TERMINAL_ALIAS_MAP.0, TS_NON_TERMINAL_ALIAS_MAP.1),
-    alias_sequences: arborist::U16s::at(TABLES, TS_ALIAS_SEQUENCES.0, TS_ALIAS_SEQUENCES.1),
-    lex_modes: arborist::LexModes::at(TABLES, TS_LEX_MODES.0, TS_LEX_MODES.1),
+    field_map_slices: arborist::MapSlices::at(tables, TS_FIELD_MAP_SLICES.0, TS_FIELD_MAP_SLICES.1),
+    field_map_entries: arborist::FieldMapEntries::at(tables, TS_FIELD_MAP_ENTRIES.0, TS_FIELD_MAP_ENTRIES.1),
+    symbol_metadata: arborist::SymbolMetadatas::at(tables, TS_SYMBOL_METADATA.0, TS_SYMBOL_METADATA.1),
+    public_symbol_map: arborist::U16s::at(tables, TS_SYMBOL_MAP.0, TS_SYMBOL_MAP.1),
+    alias_map: arborist::U16s::at(tables, TS_NON_TERMINAL_ALIAS_MAP.0, TS_NON_TERMINAL_ALIAS_MAP.1),
+    alias_sequences: arborist::U16s::at(tables, TS_ALIAS_SEQUENCES.0, TS_ALIAS_SEQUENCES.1),
+    lex_modes: arborist::LexModes::at(tables, TS_LEX_MODES.0, TS_LEX_MODES.1),
     lex_fn: lex_main,
     keyword_lex_fn: Some(lex_keywords_main),
     keyword_capture_token: COUNTS.keyword_capture_token,
     external_scanner: arborist::ExternalScannerInfo {
-        states: arborist::Bools::at(TABLES, TS_EXTERNAL_SCANNER_STATES.0, TS_EXTERNAL_SCANNER_STATES.1),
-        symbol_map: arborist::U16s::at(TABLES, TS_EXTERNAL_SCANNER_SYMBOL_MAP.0, TS_EXTERNAL_SCANNER_SYMBOL_MAP.1),
+        states: arborist::Bools::at(tables, TS_EXTERNAL_SCANNER_STATES.0, TS_EXTERNAL_SCANNER_STATES.1),
+        symbol_map: arborist::U16s::at(tables, TS_EXTERNAL_SCANNER_SYMBOL_MAP.0, TS_EXTERNAL_SCANNER_SYMBOL_MAP.1),
         create: Some(scanner::new),
     },
-    primary_state_ids: arborist::U16s::at(TABLES, TS_PRIMARY_STATE_IDS.0, TS_PRIMARY_STATE_IDS.1),
+    primary_state_ids: arborist::U16s::at(tables, TS_PRIMARY_STATE_IDS.0, TS_PRIMARY_STATE_IDS.1),
     name: "r",
     reserved_words: arborist::U16s::EMPTY,
     max_reserved_word_set_size: COUNTS.max_reserved_word_set_size,
@@ -283,6 +286,7 @@ static LANGUAGE: arborist::Language = arborist::Language::new(arborist::Language
     supertype_map_slices: arborist::MapSlices::EMPTY,
     supertype_map_entries: arborist::U16s::EMPTY,
     metadata: arborist::LanguageMetadata { major_version: 0, minor_version: 0, patch_version: 0 },
+})
 });
 
 pub fn language() -> &'static arborist::Language {

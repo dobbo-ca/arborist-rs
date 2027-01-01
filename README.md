@@ -29,7 +29,11 @@ No `cc`, `bindgen`, `-sys` crate or FFI to C. `deny.toml` bans `cc`, `cmake`, `b
 
 ## Third-party crates
 
-None.
+None. The grammars inflate their tables with [deflate-rs](https://github.com/dobbo-ca/deflate-rs) (own crate, pinned by rev).
+
+## Grammar tables
+
+Each grammar embeds `tables.deflate`: its parse tables, raw DEFLATE at level 9 (about 6 MB for all, against 80 MB raw). `language()` inflates them once, on the first call for that grammar, and keeps them until the process exits.
 
 ## Design choices
 
