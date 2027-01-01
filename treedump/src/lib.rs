@@ -47,7 +47,8 @@ pub trait DumpCursor {
 /// The last line of a dump whose tree is deeper than 100 levels.
 pub const SEXP_SKIPPED: &str = "SEXP skipped\n";
 
-/// `sexpMaxDepth`: `ts_node_string` recurses once per level, so only shallow trees get it.
+/// `sexpMaxDepth`: the `ts_node_string` of C and Go recurses once per level, so only shallow
+/// trees get it.
 const SEXP_MAX_DEPTH: usize = 100;
 
 /// Writes one line per node, pre-order, then the `SEXP` line, as gositter `treedump.Dump`;

@@ -1222,3 +1222,17 @@ fn stack_merge_deep_small_stack() {
         }
     });
 }
+
+// Hidden nodes that nest as deep as the source is long, with an inherited field.
+#[test]
+fn child_by_field_deep_small_stack() {
+    run_on_default_stack(|| {
+        let src = "#+".repeat(20_000) + &"A . ".repeat(20_000);
+        let mut p = parser(grammar("commonlisp"));
+        let root = p.parse(src.as_bytes()).unwrap().root_node();
+        assert!(!root.has_error());
+        for name in &root.language().tables.field_names[1..] {
+            assert!(root.child_by_field_name(name).is_none(), "{name}");
+        }
+    });
+}

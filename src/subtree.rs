@@ -2133,11 +2133,23 @@ pub(crate) fn write_char_to_string(b: &mut Vec<u8>, chr: i32) {
     }
 }
 
+/// A node that `SubtreePool::string` is writing: what it hands down to its children, and the
+/// next of them.
+struct WriteFrame<'a> {
+    tree: Subtree,
+    next_child: u32,
+    structural_child_index: u32,
+    is_visible: bool,
+    field_name: &'a str,
+    is_root: bool,
+}
+
 impl SubtreePool {
-    /// ts_subtree__write_to_string. field_name "" stands for NULL; is_root for the
-    /// ROOT_FIELD sentinel.
+    /// ts_subtree__write_to_string up to the children, which `string` goes on with; `None` for
+    /// a NULL tree, which has none. field_name "" stands for NULL; is_root for the ROOT_FIELD
+    /// sentinel.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn write_to_string(
+    fn write_to_string<'a>(
         &self,
         b: &mut Vec<u8>,
         tree: Subtree,
@@ -2145,12 +2157,12 @@ impl SubtreePool {
         include_all: bool,
         alias_symbol: Symbol,
         alias_is_named: bool,
-        field_name: &str,
+        field_name: &'a str,
         is_root: bool,
-    ) {
+    ) -> Option<WriteFrame<'a>> {
         if tree == NULL_SUBTREE {
             b.extend_from_slice(b"(NULL)");
-            return;
+            return None;
         }
 
         let mut is_visible = include_all || self.missing(tree);
@@ -2216,61 +2228,19 @@ impl SubtreePool {
             }
         }
 
-        let child_count = self.child_count(tree);
-        if child_count != 0 {
-            let h = self.ptr(tree);
-            let children_off = h.children;
-            let alias_sequence = lang.alias_sequence(u32::from(h.production_id));
-            let (field_map_start, field_map_len) = lang.field_map(u32::from(h.production_id));
-
-            let mut structural_child_index = 0u32;
-            for i in 0..child_count {
-                let child = self.children[(children_off + i) as usize];
-                if self.extra(child) {
-                    self.write_to_string(b, child, lang, include_all, 0, false, "", false);
-                } else {
-                    let subtree_alias_symbol = alias_sequence.map_or(0, |seq| {
-                        lang.tables
-                            .alias_sequences
-                            .get(seq + structural_child_index as usize)
-                    });
-                    let subtree_alias_is_named = subtree_alias_symbol != 0
-                        && lang.symbol_metadata(subtree_alias_symbol).named;
-
-                    let mut child_field_name = if is_visible { "" } else { field_name };
-                    // An invisible root hands ROOT_FIELD down, so its child is printed as a
-                    // root too.
-                    let mut child_is_root_field = is_root && !is_visible;
-                    for k in field_map_start..field_map_start + field_map_len {
-                        let m = lang.tables.field_map_entries.get(k);
-                        if !m.inherited && u32::from(m.child_index) == structural_child_index {
-                            child_field_name = lang.tables.field_names[m.field_id as usize];
-                            child_is_root_field = false;
-                            break;
-                        }
-                    }
-
-                    self.write_to_string(
-                        b,
-                        child,
-                        lang,
-                        include_all,
-                        subtree_alias_symbol,
-                        subtree_alias_is_named,
-                        child_field_name,
-                        child_is_root_field,
-                    );
-                    structural_child_index += 1;
-                }
-            }
-        }
-
-        if is_visible {
-            b.push(b')');
-        }
+        Some(WriteFrame {
+            tree,
+            next_child: 0,
+            structural_child_index: 0,
+            is_visible,
+            field_name: if is_visible { "" } else { field_name },
+            // An invisible root hands ROOT_FIELD down, so its child is printed as a root too.
+            is_root: is_root && !is_visible,
+        })
     }
 
-    /// ts_subtree_string
+    /// ts_subtree_string, with the loop of ts_subtree__write_to_string over the children. C
+    /// recurses there; here the nodes above the one being written are on a stack.
     pub(crate) fn string(
         &self,
         tree: Subtree,
@@ -2280,7 +2250,8 @@ impl SubtreePool {
         include_all: bool,
     ) -> String {
         let mut b = Vec::new();
-        self.write_to_string(
+        let mut stack = Vec::new();
+        stack.extend(self.write_to_string(
             &mut b,
             tree,
             lang,
@@ -2289,7 +2260,49 @@ impl SubtreePool {
             alias_is_named,
             "",
             true,
-        );
+        ));
+        while let Some(frame) = stack.last_mut() {
+            if frame.next_child == self.child_count(frame.tree) {
+                if frame.is_visible {
+                    b.push(b')');
+                }
+                stack.pop();
+                continue;
+            }
+            let h = self.ptr(frame.tree);
+            let child = self.children[(h.children + frame.next_child) as usize];
+            frame.next_child += 1;
+            let (mut alias_symbol, mut field_name, mut is_root) = (0, "", false);
+            if !self.extra(child) {
+                let production_id = u32::from(h.production_id);
+                let index = frame.structural_child_index;
+                frame.structural_child_index += 1;
+                if let Some(start) = lang.alias_sequence(production_id) {
+                    alias_symbol = lang.tables.alias_sequences.get(start + index as usize);
+                }
+                (field_name, is_root) = (frame.field_name, frame.is_root);
+                let (start, len) = lang.field_map(production_id);
+                for k in start..start + len {
+                    let m = lang.tables.field_map_entries.get(k);
+                    if !m.inherited && u32::from(m.child_index) == index {
+                        field_name = lang.tables.field_names[m.field_id as usize];
+                        is_root = false;
+                        break;
+                    }
+                }
+            }
+            let alias_is_named = alias_symbol != 0 && lang.symbol_metadata(alias_symbol).named;
+            stack.extend(self.write_to_string(
+                &mut b,
+                child,
+                lang,
+                include_all,
+                alias_symbol,
+                alias_is_named,
+                field_name,
+                is_root,
+            ));
+        }
         // Every byte written is ASCII or from a UTF-8 name.
         String::from_utf8_lossy(&b).into_owned()
     }
