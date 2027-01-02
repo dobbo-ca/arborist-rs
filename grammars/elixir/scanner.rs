@@ -1,7 +1,11 @@
 //! Port of tree-sitter-elixir 0.3.5 `src/scanner.c` (copyright The Elixir Team, Apache License 2.0:
 //! `LICENSE` and `NOTICE`): quoted content, special newlines, unary `+`/`-`, `not in` and quoted
 //! atom starts. No state.
+//!
+//! Unlike C, the scanner keeps what it has seen of the blank lines (`Walk`), until `reset`. The
+//! results are those of C.
 
+use crate::lex::Walk;
 use arborist::{ExternalScanner, Lexer, SERIALIZATION_BUFFER_SIZE};
 
 // enum TokenType; the index is the external token index. 0..=19 are the quoted contents: ten with
@@ -129,11 +133,15 @@ fn scan_quoted_content(lexer: &mut Lexer<'_>, token: usize) -> bool {
     }
 }
 
-fn scan_newline(lexer: &mut Lexer<'_>, valid_symbols: &[bool]) -> bool {
+fn scan_newline(lexer: &mut Lexer<'_>, valid_symbols: &[bool], blank: &mut Walk) -> bool {
     lexer.advance(false);
 
-    while is_whitespace(lexer.lookahead) {
-        lexer.advance(false);
+    if !blank.jump(lexer) {
+        *blank = Walk::start(lexer);
+        while is_whitespace(lexer.lookahead) {
+            lexer.advance(false);
+        }
+        blank.reach(lexer);
     }
 
     // The whitespace after the newline is part of the token.
@@ -290,7 +298,11 @@ fn scan_newline(lexer: &mut Lexer<'_>, valid_symbols: &[bool]) -> bool {
     check_operator_end(lexer)
 }
 
-struct Scanner;
+#[derive(Default)]
+struct Scanner {
+    /// The whitespace after a newline.
+    blank: Walk,
+}
 
 impl ExternalScanner for Scanner {
     fn scan(&mut self, lexer: &mut Lexer<'_>, valid_symbols: &[bool]) -> bool {
@@ -314,7 +326,7 @@ impl ExternalScanner for Scanner {
                 || valid_symbols[NEWLINE_BEFORE_BINARY_OPERATOR]
                 || valid_symbols[NEWLINE_BEFORE_COMMENT])
         {
-            return scan_newline(lexer, valid_symbols);
+            return scan_newline(lexer, valid_symbols, &mut self.blank);
         }
 
         let unary = skipped_whitespace && valid_symbols[BEFORE_UNARY_OPERATOR];
@@ -363,10 +375,12 @@ impl ExternalScanner for Scanner {
     fn deserialize(&mut self, _buf: &[u8]) {}
 
     fn reset(&mut self) -> bool {
+        // The next parse can have another source.
+        self.blank = Walk::default();
         true
     }
 }
 
 pub(crate) fn new() -> Box<dyn ExternalScanner> {
-    Box::new(Scanner)
+    Box::new(Scanner::default())
 }

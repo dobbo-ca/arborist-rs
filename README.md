@@ -23,6 +23,9 @@ One difference, on purpose: the Kotlin scanner gives the zero-width class member
 `}` or a declaration keyword on the same line, so `class A { fun f() {} }` parses (the C scanner
 gives an error tree). `grammars/kotlin/scanner.rs`.
 
+At the end of input inside an annotation (`class A\n@B`) the C Kotlin scanner never returns; this one
+does.
+
 ## No C
 
 No `cc`, `bindgen`, `-sys` crate or FFI to C. `deny.toml` bans `cc`, `cmake`, `bindgen`, `ring`, `aws-lc-*`, `openssl-sys`, `security-framework-sys` and `core-foundation-sys`; the `test` CI job runs `cargo deny check`. `unsafe` is allowed only in SIMD and hot kernels, each with a scalar oracle and a `<CRATE>_SIMD=scalar` override.

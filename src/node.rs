@@ -76,6 +76,17 @@ impl<'t> Iterator for NodeChildIterator<'t> {
     }
 }
 
+/// Where `child_by_field_id` is in the children of `node`: at `next_child`, with the field map
+/// entries `[lo, hi)` left.
+struct FieldSearch<'t> {
+    node: Node<'t>,
+    lo: usize,
+    hi: usize,
+    next_child: usize,
+    structural_child_index: u32,
+    position: Length,
+}
+
 impl<'t> Node<'t> {
     /// ts_node_new (Go `nodeNew`)
     pub(crate) fn node_new(tree: &'t Tree, id: u32, position: Length, alias: Symbol) -> Node<'t> {
@@ -430,12 +441,12 @@ impl<'t> Node<'t> {
         None
     }
 
-    /// ts_node_child_with_descendant (Go `childWithDescendant`)
+    /// ts_node_child_with_descendant (Go `childWithDescendant`), for a descendant that is not
+    /// empty; parent_of_empty has the rest.
     fn child_with_descendant(self, descendant: Node<'t>) -> Option<Node<'t>> {
         let mut this = self;
         let start_byte = descendant.start_byte();
         let end_byte = descendant.end_byte();
-        let is_empty = start_byte == end_byte;
 
         'outer: loop {
             let mut iter = this.iterate_children();
@@ -447,26 +458,7 @@ impl<'t> Node<'t> {
                 if this.id == descendant.id {
                     return Some(this);
                 }
-
-                // If the descendant is empty, and the end byte is within `self`, we check
-                // whether `self` contains it or not.
-                if is_empty && iter.position.bytes >= end_byte && this.child_count() > 0 {
-                    // If the child is not null, return self if it's relevant, else return
-                    // the child.
-                    if let Some(child) = this.child_with_descendant(descendant) {
-                        if this.is_relevant(true) {
-                            return Some(this);
-                        }
-                        return Some(child);
-                    }
-                }
-
-                let more = if is_empty {
-                    iter.position.bytes <= end_byte
-                } else {
-                    iter.position.bytes < end_byte
-                };
-                if !more && this.child_count() != 0 {
+                if iter.position.bytes >= end_byte && this.child_count() != 0 {
                     if this.is_relevant(true) {
                         break 'outer;
                     }
@@ -477,6 +469,37 @@ impl<'t> Node<'t> {
         }
 
         Some(this)
+    }
+
+    /// The loop of ts_node_parent for an empty node: several children can end where it is, so
+    /// ts_node_child_with_descendant looks into each one, by recursion, and ts_node_parent
+    /// calls it again from every level. Here one walk from the root has every level on a
+    /// stack, each with the last relevant node down to it.
+    fn parent_of_empty(self) -> Node<'t> {
+        let root = self.tree.root_node();
+        let byte = self.start_byte();
+        let mut stack = vec![(root.iterate_children(), root)];
+        'level: while let Some((iter, above)) = stack.last_mut() {
+            while let Some(child) = iter.next() {
+                if child.start_byte() > byte {
+                    break;
+                }
+                if child.id == self.id {
+                    return *above;
+                }
+                if iter.position.bytes >= byte && child.child_count() > 0 {
+                    let above = if child.is_relevant(true) {
+                        child
+                    } else {
+                        *above
+                    };
+                    stack.push((child.iterate_children(), above));
+                    continue 'level;
+                }
+            }
+            stack.pop();
+        }
+        root
     }
 }
 
@@ -599,47 +622,71 @@ impl<'t> Node<'t> {
         self.child_by_field_id(self.language().field_id_for_name(name))
     }
 
-    /// ts_node_child_by_field_id
+    /// The start of ts_node_child_by_field_id: where to look for the field in the children of
+    /// this node. `None` if it has none or its production does not have the field.
+    fn field_search(self, field_id: FieldId) -> Option<FieldSearch<'t>> {
+        if field_id == 0 || self.child_count() == 0 {
+            return None;
+        }
+
+        let lang = self.language();
+        let entries = lang.tables.field_map_entries;
+        let production_id = self.tree.pool.ptr(self.subtree()).production_id;
+        let (start, len) = lang.field_map(u32::from(production_id));
+        if len == 0 {
+            return None;
+        }
+        // Go's fieldMap slice is entries[lo..hi].
+        let (mut lo, mut hi) = (start, start + len);
+
+        // The field mappings are sorted by their field id. Scan all the mappings to find
+        // the ones for the given field id.
+        while entries.get(lo).field_id < field_id {
+            lo += 1;
+            if lo == hi {
+                return None;
+            }
+        }
+        while entries.get(hi - 1).field_id > field_id {
+            hi -= 1;
+            if lo == hi {
+                return None;
+            }
+        }
+        Some(FieldSearch {
+            node: self,
+            lo,
+            hi,
+            next_child: 0,
+            structural_child_index: 0,
+            position: self.position(),
+        })
+    }
+
+    /// ts_node_child_by_field_id. C recurses into a hidden child that may not have the field
+    /// while another one may; here the search to go on with after it waits in `paused`.
     pub fn child_by_field_id(self, field_id: FieldId) -> Option<Node<'t>> {
-        let mut this = self;
-        'recur: loop {
-            if field_id == 0 || this.child_count() == 0 {
-                return None;
-            }
-
-            let tree = this.tree;
-            let sp = &tree.pool;
-            let lang = tree.language();
-            let entries = lang.tables.field_map_entries;
-            let (start, len) = lang.field_map(u32::from(sp.ptr(this.subtree()).production_id));
-            if len == 0 {
-                return None;
-            }
-            // Go's fieldMap slice is entries[lo..hi].
-            let (mut lo, mut hi) = (start, start + len);
-
-            // The field mappings are sorted by their field id. Scan all the mappings to find
-            // the ones for the given field id.
-            while entries.get(lo).field_id < field_id {
-                lo += 1;
-                if lo == hi {
-                    return None;
-                }
-            }
-            while entries.get(hi - 1).field_id > field_id {
-                hi -= 1;
-                if lo == hi {
-                    return None;
-                }
-            }
+        let tree = self.tree;
+        let sp = &tree.pool;
+        let lang = tree.language();
+        let entries = lang.tables.field_map_entries;
+        let mut paused: Vec<FieldSearch<'t>> = Vec::new();
+        let mut search = self.field_search(field_id)?;
+        'node: loop {
+            let FieldSearch {
+                node,
+                mut lo,
+                hi,
+                next_child,
+                mut structural_child_index,
+                mut position,
+            } = search;
 
             // The loop of ts_node_child_iterator_next, as in preorder_children.
-            let h = sp.ptr(this.subtree());
+            let h = sp.ptr(node.subtree());
             let alias_sequence = lang.alias_sequence(u32::from(h.production_id));
-            let mut position = this.position();
-            let mut structural_child_index = 0u32;
             let children = &sp.children[h.children as usize..(h.children + h.child_count) as usize];
-            for (i, &t) in children.iter().enumerate() {
+            for (i, &t) in children.iter().enumerate().skip(next_child) {
                 let (padding, size, visible, extra) = if t.is_inline() {
                     (
                         sp.padding(t),
@@ -675,22 +722,22 @@ impl<'t> Node<'t> {
 
                         // Hidden nodes' fields are "inherited" by their visible parent.
                         if entries.get(lo).inherited {
-                            // If this is the *last* possible child node for this field, then
-                            // perform a tail call to avoid recursion.
-                            if hi - lo == 1 {
-                                this = child;
-                                continue 'recur;
-                            }
-
-                            // Otherwise, descend into this child, but if it doesn't contain
-                            // the field, continue searching subsequent children.
-                            let result = child.child_by_field_id(field_id);
-                            if result.is_some() {
-                                return result;
-                            }
-                            lo += 1;
-                            if lo == hi {
-                                return None;
+                            // Descend into this child, but if it doesn't contain the field,
+                            // continue searching subsequent children, unless this is the
+                            // *last* possible child node for this field.
+                            if let Some(inner) = child.field_search(field_id) {
+                                if hi - lo > 1 {
+                                    paused.push(FieldSearch {
+                                        node,
+                                        lo: lo + 1,
+                                        hi,
+                                        next_child: i + 1,
+                                        structural_child_index,
+                                        position: length_add(position, size),
+                                    });
+                                }
+                                search = inner;
+                                continue 'node;
                             }
                         } else if visible || alias_symbol != 0 {
                             return Some(child);
@@ -698,19 +745,18 @@ impl<'t> Node<'t> {
                             // If the field refers to a hidden node with visible children,
                             // return the first visible child.
                             return child.child(0);
-                        } else {
-                            // Otherwise, continue searching subsequent children.
-                            lo += 1;
-                            if lo == hi {
-                                return None;
-                            }
+                        }
+                        // Otherwise, continue searching subsequent children.
+                        lo += 1;
+                        if lo == hi {
+                            break;
                         }
                     }
                 }
                 position = length_add(position, size);
             }
 
-            return None;
+            search = paused.pop()?;
         }
     }
 
@@ -769,6 +815,9 @@ impl<'t> Node<'t> {
         let mut node = self.tree.root_node();
         if node.id == self.id {
             return None;
+        }
+        if self.start_byte() == self.end_byte() {
+            return Some(self.parent_of_empty());
         }
 
         while let Some(next_node) = node.child_with_descendant(self) {

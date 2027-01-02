@@ -274,3 +274,52 @@ fn preorder_deep_small_stack() {
         .join()
         .unwrap();
 }
+
+/// parent walks a chain of empty nodes, as above a MISSING token, without recursion.
+#[test]
+fn parent_deep_small_stack() {
+    const DEPTH: u32 = 10_000;
+    std::thread::Builder::new()
+        .stack_size(512 * 1024)
+        .spawn(|| {
+            let lang = test_language();
+            let mut sp = new_pool();
+            let mut top = leaf(&mut sp, TS_IDENT, len(0, 0, 0), len(0, 0, 0), lang);
+            for _ in 0..DEPTH {
+                top = node(&mut sp, TS_RULE, &[top], lang);
+            }
+            let tree = Tree::from_pool(sp, lang, top);
+            let mut above = tree.root_node();
+            let mut bottom = above.child(0).unwrap();
+            while let Some(child) = bottom.child(0) {
+                (above, bottom) = (bottom, child);
+            }
+            assert!(bottom.parent() == Some(above));
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+/// to_sexp writes a tree of any depth.
+#[test]
+fn to_sexp_deep_small_stack() {
+    const DEPTH: usize = 100_000;
+    std::thread::Builder::new()
+        .stack_size(512 * 1024)
+        .spawn(|| {
+            let lang = test_language();
+            let mut sp = new_pool();
+            let mut top = leaf(&mut sp, TS_IDENT, len(0, 0, 0), len(1, 0, 1), lang);
+            for _ in 0..DEPTH {
+                top = node(&mut sp, TS_RULE, &[top], lang);
+            }
+            let sexp = Tree::from_pool(sp, lang, top).root_node().to_sexp();
+            assert!(sexp.starts_with("(rule (rule "));
+            assert_eq!(sexp.matches("(rule").count(), DEPTH);
+            assert!(sexp.ends_with(&")".repeat(DEPTH)));
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}

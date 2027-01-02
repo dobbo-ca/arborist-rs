@@ -9,19 +9,18 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::length::{Length, length_sub};
-use crate::lexer::LexerState;
+use crate::lexer::{ColumnData, LexerState};
 use crate::stack::{STACK_VERSION_NONE, Stack, StackVersion};
 use crate::subtree::{
-    ERR_SLAB_FULL, ERROR_COST_PER_SKIPPED_CHAR, ERROR_COST_PER_SKIPPED_LINE,
-    ERROR_COST_PER_SKIPPED_TREE, ERROR_STATE, F_EXTRA, F_FRAGILE_LEFT, F_FRAGILE_RIGHT,
-    F_HAS_EXTERNAL_SCANNER_STATE_CHANGE, F_HAS_REPEAT, NULL_SUBTREE, Subtree, SubtreeArray,
-    SubtreeHeap, TREE_STATE_NONE,
+    ERROR_COST_PER_SKIPPED_CHAR, ERROR_COST_PER_SKIPPED_LINE, ERROR_COST_PER_SKIPPED_TREE,
+    ERROR_STATE, F_EXTRA, F_FRAGILE_LEFT, F_FRAGILE_RIGHT, F_HAS_EXTERNAL_SCANNER_STATE_CHANGE,
+    F_HAS_REPEAT, NULL_SUBTREE, Subtree, SubtreeArray, SubtreeHeap, TREE_STATE_NONE,
 };
 use crate::{
-    ExternalScanner, Language, Lexer, LogType, Logger, MIN_COMPATIBLE_LANGUAGE_VERSION,
-    PARSE_ACTION_TYPE_ACCEPT, PARSE_ACTION_TYPE_RECOVER, PARSE_ACTION_TYPE_REDUCE,
-    PARSE_ACTION_TYPE_SHIFT, SERIALIZATION_BUFFER_SIZE, SYMBOL_END, SYMBOL_ERROR,
-    SYMBOL_ERROR_REPEAT, StateId, Symbol, TREE_SITTER_LANGUAGE_VERSION, Tree,
+    ExternalScanner, Language, Lexer, LexerPosition, LogType, Logger,
+    MIN_COMPATIBLE_LANGUAGE_VERSION, PARSE_ACTION_TYPE_ACCEPT, PARSE_ACTION_TYPE_RECOVER,
+    PARSE_ACTION_TYPE_REDUCE, PARSE_ACTION_TYPE_SHIFT, SERIALIZATION_BUFFER_SIZE, SYMBOL_END,
+    SYMBOL_ERROR, SYMBOL_ERROR_REPEAT, StateId, Symbol, TREE_SITTER_LANGUAGE_VERSION, Tree,
 };
 
 /// MAX_VERSION_COUNT
@@ -32,18 +31,24 @@ const MAX_VERSION_COUNT_OVERFLOW: u32 = 4;
 const MAX_SUMMARY_DEPTH: u32 = 16;
 /// MAX_COST_DIFFERENCE
 const MAX_COST_DIFFERENCE: u32 = 18 * ERROR_COST_PER_SKIPPED_TREE;
+/// The longest source: positions are 32 bits, and the lexer looks up to 5 bytes past the end.
+const MAX_SOURCE_LEN: usize = u32::MAX as usize - 5;
 /// sizeof(debug_buffer)
 const DEBUG_BUFFER_SIZE: usize = SERIALIZATION_BUFFER_SIZE;
 
 /// The advance calls do not show all the work of a parse: on some broken sources the stack links
-/// walked, the children copied from one ERROR node into the next and the nodes compared
-/// (`SubtreePool::visits`) grow with the square of the input while the advance calls stay at a few
-/// per byte. Past `FREE_VISITS`, so that a small input never pays, `VISITS_PER_WORK` of them
-/// count as one advance call against `Limits::work_per_byte`. The most per byte of the regress
-/// corpus and its mutants is 178 (a 2 KB deeply nested file), of 1.5 MB sources in the wrong
-/// grammar 46; the default cap allows 1024.
+/// walked, the children copied from one ERROR node into the next, the nodes compared and the
+/// steps of skips over an error (`SubtreePool::visits`) grow with the square of the input while
+/// the advance calls stay at a few per byte. Past `FREE_VISITS`, so that a small input never
+/// pays, `VISITS_PER_WORK` of them count as one advance call against `Limits::work_per_byte`.
+/// The most per byte of the regress corpus and its mutants is 178 (a 2 KB deeply nested file),
+/// of 1.5 MB sources in the wrong grammar 46; the default cap allows 1024.
 const VISITS_PER_WORK: u64 = 8;
 const FREE_VISITS: u64 = 1 << 24;
+
+/// `lex` remembers a skip over an error from this step on. Most skips are shorter, and to step
+/// over them again costs less than to remember them.
+const SHORT_SKIP: u32 = 4;
 
 /// The `work_per_byte` of `Limits::default()`, which `Parser::parse` uses: 16 times the most
 /// work per byte of any valid input the ignored test `work_census` measures (8, over the regress
@@ -55,13 +60,15 @@ pub const DEFAULT_WORK_PER_BYTE: u32 = 128;
 pub struct Limits<'a> {
     /// Most advance calls per source byte, counting one more byte for the end of input. The
     /// work on the parse stack and the trees counts too: after the first 2^24 stack links
-    /// walked, children copied and nodes compared, every 8 more count as one call. That work
-    /// is what grows with the square of the input on some broken sources. 0 is no limit.
+    /// walked, children copied, nodes compared and steps of skips over an error, every 8 more
+    /// count as one call. That work is what grows with the square of the input on some broken
+    /// sources. 0 is no limit.
     pub work_per_byte: u32,
     /// Most advance calls in a row that do not pass the furthest byte reached, as in
     /// `Parser::parse_budget`. 0 is no limit.
     pub max_stall: u32,
-    /// The parse stops once this is set. It is read after every advance call.
+    /// The parse stops once this is set. It is read after every advance call, and at every step
+    /// of a skip over an error.
     pub cancel: Option<&'a AtomicBool>,
 }
 
@@ -81,6 +88,54 @@ struct TokenCache {
     token: Subtree,
     last_external_token: Subtree,
     byte_index: u32,
+}
+
+/// The positions where `lex` tried to find a token as it skipped over an error. What it finds
+/// from one of them on depends on the scanner state and the source alone, so a later skip that
+/// comes to one, as the other stack versions and the next tokens do, ends where this one did.
+/// Without that every token of a long line with no token of the error state skips over the rest
+/// of the line again. No C counterpart.
+#[derive(Debug, Default)]
+struct ErrorSkip {
+    /// The state the external scanner had, as `SubtreePool::ext_range`.
+    scanner_state: (u32, u32),
+    /// The first position, and a bit per byte from it on.
+    start: u32,
+    tried: Vec<u64>,
+    /// The last position: a token is there, or the end of the source.
+    end: Length,
+    end_column_data: ColumnData,
+    /// The furthest the lexer looked ahead, which may be more than from a later position on. It
+    /// serves reparsing after an edit, which this runtime does not have.
+    lookahead_end_byte: u32,
+}
+
+impl ErrorSkip {
+    /// A skip with no positions yet.
+    fn restart(&mut self, scanner_state: (u32, u32)) {
+        self.scanner_state = scanner_state;
+        self.tried.clear();
+        self.end = Length::default();
+    }
+
+    fn push(&mut self, position: u32) {
+        if self.tried.is_empty() {
+            self.start = position;
+        }
+        let i = (position - self.start) as usize;
+        if i / 64 >= self.tried.len() {
+            self.tried.resize(i / 64 + 1, 0);
+        }
+        self.tried[i / 64] |= 1 << (i % 64);
+    }
+
+    fn contains(&self, position: u32) -> bool {
+        position.checked_sub(self.start).is_some_and(|i| {
+            self.tried
+                .get(i as usize / 64)
+                .is_some_and(|bits| bits >> (i % 64) & 1 != 0)
+        })
+    }
 }
 
 /// ReduceAction (reduce_action.h)
@@ -124,6 +179,9 @@ pub struct Parser {
     trailing_extras: Vec<Subtree>,
     trailing_extras2: Vec<Subtree>,
     token_cache: TokenCache,
+    /// The skip of `lex` in error mode that got the furthest, and the one under way.
+    error_skip: ErrorSkip,
+    new_error_skip: ErrorSkip,
     /// external_scanner_payload
     external_scanner: Option<Box<dyn ExternalScanner>>,
     accept_count: u32,
@@ -603,13 +661,51 @@ impl Parser {
         current_lex_mode.external_lex_state == 0 && is_reusable
     }
 
-    // ts_parser__lex
+    /// One step of the skip in `lex`, to where the lexer is now. If error_skip has been there
+    /// with the same scanner state, moves the lexer to its end, or with a logger, which gets a
+    /// message for every step, leaves the steps to `lex`, and returns true.
+    fn error_skip_step(&mut self, lexer: &mut Lexer<'_>, external_token: Subtree) -> bool {
+        let sp = &mut self.tree.pool;
+        let old = &self.error_skip;
+        let position = lexer.state.current_position;
+        if old.contains(position.bytes)
+            && sp.ext_bytes(old.scanner_state) == sp.external_scanner_state(external_token)
+        {
+            if lexer.skip_to(LexerPosition(old.end)) {
+                lexer.state.column_data = old.end_column_data;
+            }
+            return true;
+        }
+        sp.visits += 1;
+        let new = &mut self.new_error_skip;
+        new.push(position.bytes);
+        new.end = position;
+        new.end_column_data = lexer.state.column_data;
+        false
+    }
+
+    /// The end of a skip in `lex`: keeps the one that got the furthest, and returns
+    /// lookahead_end_byte with that of the steps error_skip_step left out.
+    fn error_skip_end(&mut self, known: bool, lookahead_end_byte: u32) -> u32 {
+        if known {
+            return lookahead_end_byte.max(self.error_skip.lookahead_end_byte);
+        }
+        self.new_error_skip.lookahead_end_byte = lookahead_end_byte;
+        if self.new_error_skip.end.bytes >= self.error_skip.end.bytes {
+            std::mem::swap(&mut self.error_skip, &mut self.new_error_skip);
+        }
+        lookahead_end_byte
+    }
+
+    // ts_parser__lex. `None` once `cancel` is set: a skip over an error can go to the end of the
+    // source and run the scanner at every position, so it cannot wait for the next advance call.
     fn lex(
         &mut self,
         lexer: &mut Lexer<'_>,
         version: StackVersion,
         parse_state: StateId,
-    ) -> Subtree {
+        cancel: Option<&AtomicBool>,
+    ) -> Option<Subtree> {
         let lang = self.lang();
 
         let mut lex_mode = lang.lex_mode_for_state(parse_state);
@@ -619,7 +715,7 @@ impl Parser {
                     .s("no_lookahead_after_non_terminal_extra")
                     .log(lexer);
             }
-            return NULL_SUBTREE;
+            return Some(NULL_SUBTREE);
         }
 
         let start_position = self.stack.position(version);
@@ -635,6 +731,9 @@ impl Parser {
         let mut lookahead_end_byte = 0u32;
         let mut external_scanner_state_len = 0u32;
         let mut external_scanner_state_changed = false;
+        // Whether the rest of the skip is that of error_skip.
+        let mut known_skip = false;
+        let mut skip_steps = 0u32;
         lexer.reset(start_position);
 
         loop {
@@ -745,10 +844,24 @@ impl Parser {
                 lexer.advance(false);
             }
 
+            skip_steps += 1;
+            if skip_steps == SHORT_SKIP {
+                let scanner_state = self.tree.pool.ext_range(external_token);
+                self.new_error_skip.restart(scanner_state);
+            }
+            if skip_steps >= SHORT_SKIP && !known_skip {
+                known_skip = self.error_skip_step(lexer, external_token);
+            }
+            if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+                return None;
+            }
             error_end_position = lexer.state.current_position;
         }
 
         let result = if skipped_error {
+            if skip_steps >= SHORT_SKIP {
+                lookahead_end_byte = self.error_skip_end(known_skip, lookahead_end_byte);
+            }
             let padding = length_sub(error_start_position, start_position);
             let size = length_sub(error_end_position, error_start_position);
             let lookahead_bytes = lookahead_end_byte.wrapping_sub(error_end_position.bytes);
@@ -814,12 +927,10 @@ impl Parser {
                     let (off, len) = sp.ptr(external_token).ext();
                     sp.ptr_mut(result).set_ext(off, len);
                 } else {
-                    if sp.ext.len() + n > u32::MAX as usize {
-                        panic!("{ERR_SLAB_FULL}");
+                    match sp.add_external_scanner_state(state) {
+                        Some(off) => sp.ptr_mut(result).set_ext(off, n as u32),
+                        None => sp.ext_full = true,
                     }
-                    let off = sp.ext.len() as u32;
-                    sp.ptr_mut(result).set_ext(off, n as u32);
-                    sp.ext.extend_from_slice(state);
                 }
                 // In C the state shares a union with the node fields, and
                 // ts_subtree_repeat_depth reads repeat_depth from it unchecked: bytes 16
@@ -845,7 +956,7 @@ impl Parser {
             let size = self.tree.pool.total_size(result).bytes;
             log_lookahead(lexer, name, size);
         }
-        result
+        Some(result)
     }
 
     // ts_parser__get_cached_token: (token, index of the first action, action count,
@@ -1182,7 +1293,12 @@ impl Parser {
                     .push(&self.tree.pool, slice_version, t, false, next_state);
             }
 
-            for j in 0..slice_version {
+            // A halted version does not merge (ts_stack_can_merge).
+            let mut k = 0;
+            while let Some(j) = self.stack.live_version(k)
+                && j < slice_version
+            {
+                k += 1;
                 if j == version {
                     continue;
                 }
@@ -1903,8 +2019,13 @@ impl Parser {
         self.recover(lexer, version, lookahead);
     }
 
-    // ts_parser__advance
-    fn advance(&mut self, lexer: &mut Lexer<'_>, version: StackVersion) -> bool {
+    // ts_parser__advance. False if `cancel` stopped it.
+    fn advance(
+        &mut self,
+        lexer: &mut Lexer<'_>,
+        version: StackVersion,
+        cancel: Option<&AtomicBool>,
+    ) -> bool {
         let lang = self.lang();
         let mut state = self.stack.state(version);
         let position = self.stack.position(version).bytes;
@@ -1919,7 +2040,10 @@ impl Parser {
             // Otherwise, re-run the lexer.
             if needs_lex {
                 needs_lex = false;
-                lookahead = self.lex(lexer, version, state);
+                let Some(token) = self.lex(lexer, version, state, cancel) else {
+                    return false;
+                };
+                lookahead = token;
 
                 if lookahead != NULL_SUBTREE {
                     self.set_cached_token(position, last_external_token, lookahead);
@@ -2318,6 +2442,8 @@ impl Parser {
             trailing_extras: Vec::new(),
             trailing_extras2: Vec::new(),
             token_cache: TokenCache::default(),
+            error_skip: ErrorSkip::default(),
+            new_error_skip: ErrorSkip::default(),
             external_scanner: None,
             accept_count: 0,
             has_error: false,
@@ -2369,6 +2495,7 @@ impl Parser {
         self.tree.pool.reset();
         self.stack.reset(&mut self.tree.pool);
         self.token_cache = TokenCache::default();
+        self.error_skip.restart((0, 0));
         self.finished_tree = NULL_SUBTREE;
         self.trailing_extras.clear();
         self.trailing_extras2.clear();
@@ -2379,7 +2506,8 @@ impl Parser {
     }
 
     /// ts_parser_parse with no old tree and UTF-8 input, under `Limits::default()`. `None` if
-    /// no language is set or the limits stop the parse.
+    /// no language is set, the limits stop the parse, `src` is longer than 2^32 - 6 bytes, or
+    /// the states of the external scanner take more than 2^32 bytes.
     ///
     /// The tree and its nodes borrow the parser until its next parse, so a node held across
     /// a second parse does not compile (`tree_does_not_outlive_parse`):
@@ -2410,13 +2538,16 @@ impl Parser {
         self.parse_with(src, &limits)
     }
 
-    /// `parse` under `limits`: `None` once one of them stops the parse, and the parser is
+    /// `parse` under `limits`: `None` also once one of them stops the parse, and the parser is
     /// then reset. Apart from `cancel`, where a parse stops depends only on the language and
     /// `src`.
     pub fn parse_with(&mut self, src: &[u8], limits: &Limits<'_>) -> Option<&Tree> {
         self.last_work = 0;
         self.tree.pool.visits = 0;
         self.language?;
+        if src.len() > MAX_SOURCE_LEN {
+            return None;
+        }
         let max_stall = if limits.max_stall == 0 {
             u32::MAX
         } else {
@@ -2467,7 +2598,7 @@ impl Parser {
                             .log(&mut lexer);
                     }
 
-                    self.advance(&mut lexer, version);
+                    let cancelled = !self.advance(&mut lexer, version, limits.cancel);
                     work = work.saturating_add(1);
 
                     let position = self.stack.position(version).bytes;
@@ -2478,7 +2609,9 @@ impl Parser {
                     } else {
                         stalled = stalled.wrapping_add(1);
                     }
-                    if stalled > max_stall
+                    if cancelled
+                        || stalled > max_stall
+                        || self.tree.pool.ext_full
                         || work.saturating_add(
                             self.tree.pool.visits.saturating_sub(FREE_VISITS) / VISITS_PER_WORK,
                         ) > max_work

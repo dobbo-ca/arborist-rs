@@ -1,8 +1,18 @@
 //! Port of tree-sitter-julia v0.25.0 `src/scanner.c` (gositter `grammars/julia/scanner.go`). The scanner has no state: C create returns NULL, serialize writes nothing and
 //! deserialize ignores its input. `scan` is ported below.
+//! Unlike C, the scanner keeps what searches without a result have seen of the source (`Walk`),
+//! until the next parse. The results are those of C.
+
+use crate::lex::{Walk, Walks};
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct Scanner;
+pub struct Scanner {
+    /// The inside of a block comment without an end.
+    comment: Walk,
+    /// Searches for the end of string or command content, by its symbol: in error recovery each
+    /// scan makes all eight.
+    content: Walks<arborist::Symbol>,
+}
 
 // enum TokenType
 const TOK_BLOCK_COMMENT_REST: usize = 0;
@@ -24,6 +34,7 @@ const TOK_END_STR: usize = 15;
 
 // scan_content
 fn scan_content(
+    unclosed: &mut Walks<arborist::Symbol>,
     lexer: &mut arborist::Lexer<'_>,
     content_symbol: arborist::Symbol,
     end_char: i32,
@@ -35,12 +46,19 @@ fn scan_content(
         end_symbol = TOK_END_STR as arborist::Symbol;
     }
     let mut has_content = false;
+    let mut walk = Walk::start(lexer);
+    // At the start, and after characters that a walk from elsewhere can take another way.
+    let mut check = true;
     loop {
         let mut next = lexer.lookahead;
         if next == 0 {
             break;
         }
+        if std::mem::take(&mut check) && unclosed.jump(&content_symbol, lexer) {
+            return false;
+        }
         lexer.mark_end();
+        let at = lexer.position().byte();
         if interp && (next == '$' as i32 || next == '\\' as i32) {
             lexer.result_symbol = content_symbol;
             return has_content;
@@ -72,14 +90,28 @@ fn scan_content(
                 return true;
             }
         }
+        let last = lexer.position().byte();
+        if last > at {
+            walk.except(at + 1, last);
+            check = true;
+        }
         lexer.advance(false);
         has_content = true;
+    }
+    if has_content {
+        unclosed.keep(content_symbol, walk, lexer);
     }
     false
 }
 
 // scan_block_comment
-fn scan_block_comment(lexer: &mut arborist::Lexer<'_>) -> bool {
+fn scan_block_comment(lexer: &mut arborist::Lexer<'_>, unclosed: &mut Walk) -> bool {
+    if unclosed.jump(lexer) {
+        return false;
+    }
+    let mut walk = Walk::start(lexer);
+    // Where the nested comments that are open begin.
+    let mut open = Vec::new();
     // The first `#=` is scanned by the generated lexer.
     let mut after_eq = false;
     let mut nesting_depth = 1u32;
@@ -90,6 +122,7 @@ fn scan_block_comment(lexer: &mut arborist::Lexer<'_>) -> bool {
                 after_eq = true;
             }
             Some('#') => {
+                let at = lexer.position().byte();
                 lexer.advance(false);
                 if after_eq {
                     after_eq = false;
@@ -98,15 +131,29 @@ fn scan_block_comment(lexer: &mut arborist::Lexer<'_>) -> bool {
                         lexer.result_symbol = TOK_BLOCK_COMMENT_REST as arborist::Symbol;
                         return true;
                     }
+                    // From the inside of the comment that ends here, this ends the walk.
+                    if let Some(start) = open.pop() {
+                        walk.except(start + 1, at);
+                    }
                 } else {
                     after_eq = false;
                     if lexer.lookahead == '=' as i32 {
+                        open.push(at);
+                        // A walk from this `=` can end at a `#` after it.
+                        walk.except(at + 1, at + 1);
                         lexer.advance(false);
                         nesting_depth += 1;
+                        if unclosed.jump(lexer) {
+                            return false;
+                        }
                     }
                 }
             }
-            Some('\0') => return false,
+            Some('\0') => {
+                walk.reach(lexer);
+                *unclosed = walk;
+                return false;
+            }
             _ => {
                 lexer.advance(false);
                 after_eq = false;
@@ -118,7 +165,7 @@ fn scan_block_comment(lexer: &mut arborist::Lexer<'_>) -> bool {
 impl Scanner {
     // tree_sitter_julia_external_scanner_create
     pub fn new() -> Self {
-        Scanner
+        Self::default()
     }
 }
 
@@ -142,7 +189,7 @@ impl arborist::ExternalScanner for Scanner {
             return true;
         }
 
-        if valid_symbols[TOK_BLOCK_COMMENT_REST] && scan_block_comment(lexer) {
+        if valid_symbols[TOK_BLOCK_COMMENT_REST] && scan_block_comment(lexer, &mut self.comment) {
             return true;
         }
 
@@ -150,6 +197,7 @@ impl arborist::ExternalScanner for Scanner {
         // from there, as in C.
         if valid_symbols[TOK_CONTENT_STR1]
             && scan_content(
+                &mut self.content,
                 lexer,
                 TOK_CONTENT_STR1 as arborist::Symbol,
                 '"' as i32,
@@ -161,6 +209,7 @@ impl arborist::ExternalScanner for Scanner {
         }
         if valid_symbols[TOK_CONTENT_STR3]
             && scan_content(
+                &mut self.content,
                 lexer,
                 TOK_CONTENT_STR3 as arborist::Symbol,
                 '"' as i32,
@@ -172,6 +221,7 @@ impl arborist::ExternalScanner for Scanner {
         }
         if valid_symbols[TOK_CONTENT_CMD1]
             && scan_content(
+                &mut self.content,
                 lexer,
                 TOK_CONTENT_CMD1 as arborist::Symbol,
                 '`' as i32,
@@ -183,6 +233,7 @@ impl arborist::ExternalScanner for Scanner {
         }
         if valid_symbols[TOK_CONTENT_CMD3]
             && scan_content(
+                &mut self.content,
                 lexer,
                 TOK_CONTENT_CMD3 as arborist::Symbol,
                 '`' as i32,
@@ -194,6 +245,7 @@ impl arborist::ExternalScanner for Scanner {
         }
         if valid_symbols[TOK_CONTENT_STR1_RAW]
             && scan_content(
+                &mut self.content,
                 lexer,
                 TOK_CONTENT_STR1_RAW as arborist::Symbol,
                 '"' as i32,
@@ -205,6 +257,7 @@ impl arborist::ExternalScanner for Scanner {
         }
         if valid_symbols[TOK_CONTENT_STR3_RAW]
             && scan_content(
+                &mut self.content,
                 lexer,
                 TOK_CONTENT_STR3_RAW as arborist::Symbol,
                 '"' as i32,
@@ -216,6 +269,7 @@ impl arborist::ExternalScanner for Scanner {
         }
         if valid_symbols[TOK_CONTENT_CMD1_RAW]
             && scan_content(
+                &mut self.content,
                 lexer,
                 TOK_CONTENT_CMD1_RAW as arborist::Symbol,
                 '`' as i32,
@@ -227,6 +281,7 @@ impl arborist::ExternalScanner for Scanner {
         }
         if valid_symbols[TOK_CONTENT_CMD3_RAW]
             && scan_content(
+                &mut self.content,
                 lexer,
                 TOK_CONTENT_CMD3_RAW as arborist::Symbol,
                 '`' as i32,

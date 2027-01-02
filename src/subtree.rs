@@ -10,6 +10,7 @@
 //! that a reset truncates and keeps, shrunk by the gositter rule.
 
 use crate::length::{Length, length_add};
+use crate::stack::shrink_slab;
 use crate::{Language, Point, SYMBOL_END, SYMBOL_ERROR, SYMBOL_ERROR_REPEAT, StateId, Symbol};
 use std::sync::atomic::Ordering;
 
@@ -180,6 +181,15 @@ const INITIAL_CHILDREN: usize = 4096;
 /// rule.
 const SHRINK_FREE_TREES: usize = 1 << 20;
 
+/// The same for the slab of the external scanner states, in bytes.
+const SHRINK_EXT: usize = 1 << 20;
+
+/// C keeps a scanner state of up to this many bytes inside the token.
+const EXT_STATE_INLINE: usize = 24;
+
+/// Entries of `SubtreePool::ext_offsets`, once there are any.
+const EXT_OFFSETS: usize = 1 << 12;
+
 /// SubtreePool, and the arenas behind every subtree of one parser. Slabs are reset, not
 /// freed, between parses.
 pub(crate) struct SubtreePool {
@@ -193,6 +203,10 @@ pub(crate) struct SubtreePool {
     pub(crate) children: Vec<Subtree>,
     /// External scanner states.
     pub(crate) ext: Vec<u8>,
+    /// Offsets in `ext` of states above EXT_STATE_INLINE bytes, by a hash of the state.
+    pub(crate) ext_offsets: Vec<u32>,
+    /// A state did not fit in `ext`: the parse has to stop.
+    pub(crate) ext_full: bool,
     /// tree_stack
     pub(crate) tree_stack: Vec<Subtree>,
 
@@ -223,7 +237,8 @@ pub(crate) struct SubtreePool {
 
     /// The work of this parse that the advance calls do not show and that grows with the
     /// square of the input on some broken sources: stack links walked, children copied from
-    /// one ERROR node into the next, and nodes compared (`Limits::work_per_byte`).
+    /// one ERROR node into the next, nodes compared, and steps of skips over an error
+    /// (`Limits::work_per_byte`).
     pub(crate) visits: u64,
 }
 
@@ -267,6 +282,8 @@ impl Default for SubtreePool {
             free_trees: Vec::new(),
             children: Vec::new(),
             ext: Vec::new(),
+            ext_offsets: Vec::new(),
+            ext_full: false,
             tree_stack: Vec::new(),
             free_blocks: [0; CHILD_CLASS_COUNT as usize],
             free_lists: [0; 3],
@@ -310,6 +327,9 @@ impl SubtreePool {
         self.heap.truncate(KEPT_HEAP_CHUNKS);
         // len 1: nothing was parsed since the last reset
         let n = self.children.len();
+        if n > 1 && shrink_slab(self.ext.capacity(), self.ext.len(), SHRINK_EXT) {
+            self.ext = Vec::new();
+        }
         if n > 1 && self.children.capacity() > SHRINK_CHILDREN && n < self.children.capacity() / 8 {
             self.new_children();
         } else {
@@ -324,6 +344,7 @@ impl SubtreePool {
         self.resume.child_count = 0;
         self.free_trees.clear();
         self.ext.clear();
+        self.ext_full = false;
         self.tree_stack.clear();
     }
 
@@ -362,16 +383,68 @@ impl SubtreePool {
         self.free_trees.push(i);
     }
 
-    /// ts_subtree_external_scanner_state. Empty for anything but an external token leaf.
-    pub(crate) fn external_scanner_state(&self, s: Subtree) -> &[u8] {
+    /// ts_external_scanner_state_init: keeps `state` in `ext` and returns its offset, or `None`
+    /// if the slab would pass 2^32 bytes. C makes a copy per token. A long state (the limit is
+    /// 1 KB) that is there already is not added again: a token that changes the state is often
+    /// undone by the next one.
+    pub(crate) fn add_external_scanner_state(&mut self, state: &[u8]) -> Option<u32> {
+        let n = state.len();
+        let mut slot = None;
+        if n > EXT_STATE_INLINE {
+            // Every word, the last one up to its end, times an odd number of its own. A sum, so
+            // that no product waits for the one before it.
+            const K: u64 = 0x9E37_79B9_7F4A_7C15;
+            let hash = state
+                .as_chunks()
+                .0
+                .iter()
+                .chain(state.last_chunk())
+                .map(|word| u64::from_le_bytes(*word))
+                .zip((1u64..).step_by(2))
+                .fold((n as u64).wrapping_mul(K), |hash, (word, i)| {
+                    hash.wrapping_add(word.wrapping_mul(K.wrapping_mul(i)))
+                })
+                >> 52;
+            self.ext_offsets.resize(EXT_OFFSETS, 0);
+            let known = &mut self.ext_offsets[hash as usize % EXT_OFFSETS];
+            // The offset can be of another state, or from an earlier parse.
+            if let Some(bytes) = self.ext.get(*known as usize..)
+                && bytes.starts_with(state)
+            {
+                return Some(*known);
+            }
+            slot = Some(known);
+        }
+        if self.ext.len() + n > u32::MAX as usize {
+            return None;
+        }
+        let off = self.ext.len() as u32;
+        self.ext.extend_from_slice(state);
+        if let Some(slot) = slot {
+            *slot = off;
+        }
+        Some(off)
+    }
+
+    /// Where the state of ts_subtree_external_scanner_state is in `ext`: (offset, length).
+    pub(crate) fn ext_range(&self, s: Subtree) -> (u32, u32) {
         if s != NULL_SUBTREE && !s.is_inline() {
             let h = self.ptr(s);
             if h.flags & F_HAS_EXTERNAL_TOKENS != 0 && h.child_count == 0 {
-                let (off, n) = h.ext();
-                return &self.ext[off as usize..off as usize + n as usize];
+                return h.ext();
             }
         }
-        &[]
+        (0, 0)
+    }
+
+    /// The state at a range of ext_range.
+    pub(crate) fn ext_bytes(&self, (off, n): (u32, u32)) -> &[u8] {
+        &self.ext[off as usize..off as usize + n as usize]
+    }
+
+    /// ts_subtree_external_scanner_state. Empty for anything but an external token leaf.
+    pub(crate) fn external_scanner_state(&self, s: Subtree) -> &[u8] {
+        self.ext_bytes(self.ext_range(s))
     }
 
     /// ts_subtree_external_scanner_state_eq
@@ -2133,11 +2206,23 @@ pub(crate) fn write_char_to_string(b: &mut Vec<u8>, chr: i32) {
     }
 }
 
+/// A node that `SubtreePool::string` is writing: what it hands down to its children, and the
+/// next of them.
+struct WriteFrame<'a> {
+    tree: Subtree,
+    next_child: u32,
+    structural_child_index: u32,
+    is_visible: bool,
+    field_name: &'a str,
+    is_root: bool,
+}
+
 impl SubtreePool {
-    /// ts_subtree__write_to_string. field_name "" stands for NULL; is_root for the
-    /// ROOT_FIELD sentinel.
+    /// ts_subtree__write_to_string up to the children, which `string` goes on with; `None` for
+    /// a NULL tree, which has none. field_name "" stands for NULL; is_root for the ROOT_FIELD
+    /// sentinel.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn write_to_string(
+    fn write_to_string<'a>(
         &self,
         b: &mut Vec<u8>,
         tree: Subtree,
@@ -2145,12 +2230,12 @@ impl SubtreePool {
         include_all: bool,
         alias_symbol: Symbol,
         alias_is_named: bool,
-        field_name: &str,
+        field_name: &'a str,
         is_root: bool,
-    ) {
+    ) -> Option<WriteFrame<'a>> {
         if tree == NULL_SUBTREE {
             b.extend_from_slice(b"(NULL)");
-            return;
+            return None;
         }
 
         let mut is_visible = include_all || self.missing(tree);
@@ -2216,61 +2301,19 @@ impl SubtreePool {
             }
         }
 
-        let child_count = self.child_count(tree);
-        if child_count != 0 {
-            let h = self.ptr(tree);
-            let children_off = h.children;
-            let alias_sequence = lang.alias_sequence(u32::from(h.production_id));
-            let (field_map_start, field_map_len) = lang.field_map(u32::from(h.production_id));
-
-            let mut structural_child_index = 0u32;
-            for i in 0..child_count {
-                let child = self.children[(children_off + i) as usize];
-                if self.extra(child) {
-                    self.write_to_string(b, child, lang, include_all, 0, false, "", false);
-                } else {
-                    let subtree_alias_symbol = alias_sequence.map_or(0, |seq| {
-                        lang.tables
-                            .alias_sequences
-                            .get(seq + structural_child_index as usize)
-                    });
-                    let subtree_alias_is_named = subtree_alias_symbol != 0
-                        && lang.symbol_metadata(subtree_alias_symbol).named;
-
-                    let mut child_field_name = if is_visible { "" } else { field_name };
-                    // An invisible root hands ROOT_FIELD down, so its child is printed as a
-                    // root too.
-                    let mut child_is_root_field = is_root && !is_visible;
-                    for k in field_map_start..field_map_start + field_map_len {
-                        let m = lang.tables.field_map_entries.get(k);
-                        if !m.inherited && u32::from(m.child_index) == structural_child_index {
-                            child_field_name = lang.tables.field_names[m.field_id as usize];
-                            child_is_root_field = false;
-                            break;
-                        }
-                    }
-
-                    self.write_to_string(
-                        b,
-                        child,
-                        lang,
-                        include_all,
-                        subtree_alias_symbol,
-                        subtree_alias_is_named,
-                        child_field_name,
-                        child_is_root_field,
-                    );
-                    structural_child_index += 1;
-                }
-            }
-        }
-
-        if is_visible {
-            b.push(b')');
-        }
+        Some(WriteFrame {
+            tree,
+            next_child: 0,
+            structural_child_index: 0,
+            is_visible,
+            field_name: if is_visible { "" } else { field_name },
+            // An invisible root hands ROOT_FIELD down, so its child is printed as a root too.
+            is_root: is_root && !is_visible,
+        })
     }
 
-    /// ts_subtree_string
+    /// ts_subtree_string, with the loop of ts_subtree__write_to_string over the children. C
+    /// recurses there; here the nodes above the one being written are on a stack.
     pub(crate) fn string(
         &self,
         tree: Subtree,
@@ -2280,7 +2323,8 @@ impl SubtreePool {
         include_all: bool,
     ) -> String {
         let mut b = Vec::new();
-        self.write_to_string(
+        let mut stack = Vec::new();
+        stack.extend(self.write_to_string(
             &mut b,
             tree,
             lang,
@@ -2289,7 +2333,49 @@ impl SubtreePool {
             alias_is_named,
             "",
             true,
-        );
+        ));
+        while let Some(frame) = stack.last_mut() {
+            if frame.next_child == self.child_count(frame.tree) {
+                if frame.is_visible {
+                    b.push(b')');
+                }
+                stack.pop();
+                continue;
+            }
+            let h = self.ptr(frame.tree);
+            let child = self.children[(h.children + frame.next_child) as usize];
+            frame.next_child += 1;
+            let (mut alias_symbol, mut field_name, mut is_root) = (0, "", false);
+            if !self.extra(child) {
+                let production_id = u32::from(h.production_id);
+                let index = frame.structural_child_index;
+                frame.structural_child_index += 1;
+                if let Some(start) = lang.alias_sequence(production_id) {
+                    alias_symbol = lang.tables.alias_sequences.get(start + index as usize);
+                }
+                (field_name, is_root) = (frame.field_name, frame.is_root);
+                let (start, len) = lang.field_map(production_id);
+                for k in start..start + len {
+                    let m = lang.tables.field_map_entries.get(k);
+                    if !m.inherited && u32::from(m.child_index) == index {
+                        field_name = lang.tables.field_names[m.field_id as usize];
+                        is_root = false;
+                        break;
+                    }
+                }
+            }
+            let alias_is_named = alias_symbol != 0 && lang.symbol_metadata(alias_symbol).named;
+            stack.extend(self.write_to_string(
+                &mut b,
+                child,
+                lang,
+                include_all,
+                alias_symbol,
+                alias_is_named,
+                field_name,
+                is_root,
+            ));
+        }
         // Every byte written is ASCII or from a UTF-8 name.
         String::from_utf8_lossy(&b).into_owned()
     }

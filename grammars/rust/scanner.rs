@@ -1,7 +1,11 @@
 //! Port of gositter `grammars/rust/scanner.go` (tree-sitter-rust v0.24.2 `src/scanner.c`): the
 //! scanner state, `serialize`, `deserialize` and `scan`.
+//!
+//! Unlike C, the scanner keeps what searches without a result have seen of the source (`Walk`),
+//! until the next parse. The results are those of C.
 
 use crate::cctype::{iswalpha, iswdigit, iswspace};
+use crate::lex::{Walk, Walks};
 use arborist::{Lexer, Symbol};
 
 /// enum TokenType
@@ -241,6 +245,8 @@ fn process_block_comment(l: &mut Lexer<'_>, valid_symbols: &[bool]) -> bool {
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Scanner {
     opening_hash_count: u8,
+    /// Searches for the end of a raw string, by its hash count.
+    unclosed: Walks<u8>,
 }
 
 impl Scanner {
@@ -277,8 +283,13 @@ impl Scanner {
 
     /// scan_raw_string_content
     fn scan_raw_string_content(&mut self, l: &mut Lexer<'_>) -> bool {
+        if self.unclosed.jump(&self.opening_hash_count, l) {
+            return false;
+        }
+        let walk = Walk::start(l);
         loop {
             if l.eof() {
+                self.unclosed.keep(self.opening_hash_count, walk, l);
                 return false;
             }
             if l.lookahead == b'"' as i32 {
@@ -403,11 +414,13 @@ mod tests {
         for i in 0..=255u8 {
             let s = Scanner {
                 opening_hash_count: i,
+                ..Scanner::new()
             };
             let n = s.serialize(&mut buf);
             assert_eq!(&buf[..n], [i], "serialize({i})");
             let mut got = Scanner {
                 opening_hash_count: i.wrapping_add(1),
+                ..Scanner::new()
             };
             got.deserialize(&buf[..n]);
             assert_eq!(got, s, "round trip {i}");
@@ -422,6 +435,7 @@ mod tests {
         for b in cases {
             let mut s = Scanner {
                 opening_hash_count: 5,
+                ..Scanner::new()
             };
             s.deserialize(b);
             assert_eq!(s.opening_hash_count, 0, "deserialize({b:?})");

@@ -1,8 +1,12 @@
 //! Port of `grammars/bash/scanner.go` (tree-sitter-bash v0.25.1 `src/scanner.c`): the scanner
 //! state (`new`, `serialize`, `deserialize`, `reset`) and `scan` with the helpers it uses.
+//!
+//! Unlike C, the scanner keeps what some walks have seen of the source (`Walk`), until `reset`.
+//! The results are those of C.
 
 use crate::cchar;
 use crate::cctype::{iswalnum, iswalpha, iswdigit, iswspace};
+use crate::lex::{Walk, Walks};
 use arborist::SERIALIZATION_BUFFER_SIZE;
 
 /// Heredoc. The two strings are C `Array(char)`: lookahead is cut to its low byte on push and
@@ -32,6 +36,14 @@ pub struct Scanner {
     pub ext_was_in_double_quote: bool,
     pub ext_saw_outside_quote: bool,
     pub heredocs: Vec<Heredoc>,
+    /// Searches for the end of a regex that got to the end of input: true for `REGEX`, false
+    /// for `REGEX_NO_SPACE`.
+    regex: Walks<bool>,
+    /// A search for an expansion word that got to a quote or the end of input. In error recovery
+    /// each scan makes one.
+    word: Walk,
+    /// The inside of a parenthesis at the start of an expansion word, up to the `)`.
+    word_paren: Walk,
 }
 
 impl Scanner {
@@ -237,6 +249,16 @@ fn scan_heredoc_end_identifier(h: &mut Heredoc, l: &mut arborist::Lexer<'_>) -> 
 }
 
 impl Scanner {
+    /// The search for an expansion word `walk` found none up to here.
+    fn keep_word(&mut self, walk: Option<Walk>, l: &arborist::Lexer<'_>) {
+        if let Some(mut walk) = walk
+            && walk.from() < l.position().byte()
+        {
+            walk.reach(l);
+            self.word = walk;
+        }
+    }
+
     /// scan_heredoc_content
     fn scan_heredoc_content(
         &mut self,
@@ -769,6 +791,17 @@ impl arborist::ExternalScanner for Scanner {
 
                 l.mark_end();
 
+                // `REGEX_NO_SLASH` keeps no walk: a `/` comes before each one and ends it.
+                let is_regex = v(Tok::Regex);
+                let keep = is_regex || !v(Tok::RegexNoSlash);
+                if keep && self.regex.jump(&is_regex, l) {
+                    return false;
+                }
+                let mut walk = Walk::start(l);
+                // Where the open `(`, `[` and `{` are.
+                let mut open: [Vec<u32>; 3] = Default::default();
+                // The last character is a quote, and the one before it a backslash.
+                let mut escaped_quote = false;
                 // State. The depths are uint32 and wrap below zero as in C.
                 let mut done = false;
                 let mut advanced_once = false;
@@ -781,29 +814,50 @@ impl arborist::ExternalScanner for Scanner {
                 while !done {
                     if in_single_quote && l.lookahead == c('\'') {
                         in_single_quote = false;
+                        escaped_quote = last_was_escape;
                         l.advance(false);
                         l.mark_end();
                     }
+                    let at = l.position().byte();
                     match l.lookahead {
                         BSLASH => last_was_escape = true,
-                        0 => return false,
+                        0 => {
+                            if keep {
+                                self.regex.keep(is_regex, walk, l);
+                            }
+                            return false;
+                        }
                         LPAREN => {
                             paren_depth = paren_depth.wrapping_add(1);
+                            open[0].push(at);
                             last_was_escape = false;
                         }
                         LBRACKET => {
                             bracket_depth = bracket_depth.wrapping_add(1);
+                            open[1].push(at);
                             last_was_escape = false;
                         }
                         LBRACE => {
                             if !last_was_escape {
                                 brace_depth = brace_depth.wrapping_add(1);
+                                open[2].push(at);
+                            } else {
+                                // To a walk from here it is not escaped.
+                                walk.except(at, at);
+                            }
+                            if escaped_quote {
+                                // Whether it is escaped depends on the quotes before it.
+                                walk.except(walk.from(), at);
                             }
                             last_was_escape = false;
                         }
                         RPAREN => {
                             if paren_depth == 0 {
                                 done = true;
+                            }
+                            // From between the two, this one ends the walk.
+                            if let Some(open) = open[0].pop() {
+                                walk.except(open + 1, at);
                             }
                             paren_depth = paren_depth.wrapping_sub(1);
                             last_was_escape = false;
@@ -812,12 +866,18 @@ impl arborist::ExternalScanner for Scanner {
                             if bracket_depth == 0 {
                                 done = true;
                             }
+                            if let Some(open) = open[1].pop() {
+                                walk.except(open + 1, at);
+                            }
                             bracket_depth = bracket_depth.wrapping_sub(1);
                             last_was_escape = false;
                         }
                         RBRACE => {
                             if brace_depth == 0 {
                                 done = true;
+                            }
+                            if let Some(open) = open[2].pop() {
+                                walk.except(open + 1, at);
                             }
                             brace_depth = brace_depth.wrapping_sub(1);
                             last_was_escape = false;
@@ -827,11 +887,13 @@ impl arborist::ExternalScanner for Scanner {
                             in_single_quote = !in_single_quote;
                             l.advance(false);
                             advanced_once = true;
+                            escaped_quote = last_was_escape;
                             last_was_escape = false;
                             continue;
                         }
                         _ => last_was_escape = false,
                     }
+                    escaped_quote = false;
 
                     if !done {
                         if v(Tok::Regex) {
@@ -867,6 +929,9 @@ impl arborist::ExternalScanner for Scanner {
                                 found_non_alnumdollarunderdash = true;
                                 l.advance(false);
                                 if !l.eof() {
+                                    // A walk from here looks at the character.
+                                    let at = l.position().byte();
+                                    walk.except(at, at);
                                     l.advance(false);
                                 }
                             } else if l.lookahead == c('$') {
@@ -890,6 +955,11 @@ impl arborist::ExternalScanner for Scanner {
                                     l.mark_end();
                                     l.result_symbol = Tok::RegexNoSpace as arborist::Symbol;
                                     return found_non_alnumdollarunderdash;
+                                }
+                                if iswspace(l.lookahead) {
+                                    // It ends a walk that has no parenthesis open here.
+                                    let first = open[0].last().map_or(walk.from(), |open| open + 1);
+                                    walk.except(first, at);
                                 }
                                 if !iswalnum(l.lookahead)
                                     && l.lookahead != c('$')
@@ -1152,8 +1222,23 @@ impl arborist::ExternalScanner for Scanner {
         if target <= 4 && v(Tok::ExpansionWord) {
             let mut advanced_once = false;
             let mut advance_once_space = false;
+            let mut walk: Option<Walk> = None;
+            // At the start, and after a `$`: C takes the character after it without a look, so a
+            // walk that begins there can take another way.
+            let mut check = true;
             loop {
+                // A `(` counts only at the start of the word.
+                let started = advanced_once || advance_once_space;
+                if started || l.lookahead != c('(') {
+                    if std::mem::take(&mut check) && self.word.jump(l) {
+                        return false;
+                    }
+                    if walk.is_none() {
+                        walk = Some(Walk::start(l));
+                    }
+                }
                 if l.lookahead == c('"') {
+                    self.keep_word(walk, l);
                     return false;
                 }
                 if l.lookahead == c('$') {
@@ -1168,6 +1253,11 @@ impl arborist::ExternalScanner for Scanner {
                         return advanced_once;
                     }
                     advanced_once = true;
+                    if let Some(walk) = &mut walk {
+                        let at = l.position().byte();
+                        walk.except(at, at);
+                    }
+                    check = true;
                 }
 
                 if l.lookahead == c('}') {
@@ -1179,6 +1269,9 @@ impl arborist::ExternalScanner for Scanner {
                 if l.lookahead == c('(') && !(advanced_once || advance_once_space) {
                     l.mark_end();
                     l.advance(false);
+                    // If this is known, the lexer is at the `)` or the end of input already.
+                    let known = self.word_paren.jump(l);
+                    let mut paren = Walk::start(l);
                     while l.lookahead != c(')') && !l.eof() {
                         // if we find a $( or ${ assume this is valid and is
                         // a garbage concatenation of some weird word + an
@@ -1201,6 +1294,10 @@ impl arborist::ExternalScanner for Scanner {
                             l.advance(false);
                         }
                     }
+                    if !known {
+                        paren.reach(l);
+                        self.word_paren = paren;
+                    }
                     l.mark_end();
                     if l.lookahead == c(')') {
                         advanced_once = true;
@@ -1215,10 +1312,12 @@ impl arborist::ExternalScanner for Scanner {
                 }
 
                 if l.lookahead == c('\'') {
+                    self.keep_word(walk, l);
                     return false;
                 }
 
                 if l.eof() {
+                    self.keep_word(walk, l);
                     return false;
                 }
                 advanced_once = advanced_once || !iswspace(l.lookahead);

@@ -1,7 +1,13 @@
 //! Port of tree-sitter-swift 0.7.4 `src/scanner.c` (PyPI sdist): state, serialize,
 //! deserialize and scan.
+//!
+//! Unlike C, the scanner keeps what some walks have seen of the source (`Walk`), until `reset`.
+//! The results are those of C.
+
+use std::collections::BTreeSet;
 
 use crate::cctype::{iswalnum, iswspace};
+use crate::lex::Walk;
 use arborist::SERIALIZATION_BUFFER_SIZE;
 
 // enum TokenType; the index is the external token index.
@@ -226,6 +232,30 @@ use ParseDirective::{
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Scanner {
     ongoing_raw_str_hash_count: u32,
+    /// The inside of a block comment without an end.
+    comment: Walk,
+    /// A run of `#`.
+    hashes: Walk,
+    raw_str: RawStr,
+}
+
+/// A search for the end of a raw string, or an interpolation in it, that found none, and what
+/// one with another hash count finds in the same source: error recovery searches again from every
+/// `#` of `###"`, each time with one less.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct RawStr {
+    walk: Walk,
+    /// The longest run of `#` after a `"`: it ends a string with as many or less.
+    quoted: u32,
+    /// The runs of `#` in a `\#(`: it is an interpolation in a string with as many.
+    escaped: BTreeSet<u32>,
+}
+
+impl RawStr {
+    /// Goes to the end if a search with `hash_count` from here finds nothing.
+    fn jump(&self, hash_count: u32, lexer: &mut arborist::Lexer<'_>) -> bool {
+        hash_count > self.quoted && !self.escaped.contains(&hash_count) && self.walk.jump(lexer)
+    }
 }
 
 /// `s[i]` of a C string: the terminator reads as 0.
@@ -590,6 +620,7 @@ fn eat_operators(
 
 fn eat_comment(
     lexer: &mut arborist::Lexer<'_>,
+    unclosed: &mut Walk,
     mark_end: bool,
     symbol_result: &mut u16,
 ) -> ParseDirective {
@@ -605,11 +636,21 @@ fn eat_comment(
 
     advance(lexer);
 
+    if unclosed.jump(lexer) {
+        return StopParsingEndOfFile;
+    }
+    let mut walk = Walk::start(lexer);
+    // Where the nested comments that are open begin.
+    let mut open = Vec::new();
     let mut after_star = false;
     let mut nesting_depth: u32 = 1;
     loop {
         match lexer.lookahead {
-            0 => return StopParsingEndOfFile,
+            0 => {
+                walk.reach(lexer);
+                *unclosed = walk;
+                return StopParsingEndOfFile;
+            }
             42 => {
                 // '*'
                 advance(lexer);
@@ -617,6 +658,7 @@ fn eat_comment(
             }
             47 => {
                 // '/'
+                let at = lexer.position().byte();
                 if after_star {
                     advance(lexer);
                     after_star = false;
@@ -628,10 +670,15 @@ fn eat_comment(
                         *symbol_result = tok::BLOCK_COMMENT;
                         return StopParsingTokenFound;
                     }
+                    // From the inside of the comment that ends here, this ends the walk.
+                    if let Some(start) = open.pop() {
+                        walk.except(start + 1, at);
+                    }
                 } else {
                     advance(lexer);
                     after_star = false;
                     if lexer.lookahead == '*' as i32 {
+                        open.push(at);
                         nesting_depth = nesting_depth.wrapping_add(1);
                         advance(lexer);
                     }
@@ -647,6 +694,7 @@ fn eat_comment(
 
 fn eat_whitespace(
     lexer: &mut arborist::Lexer<'_>,
+    unclosed: &mut Walk,
     valid_symbols: &[bool],
     symbol_result: &mut u16,
 ) -> ParseDirective {
@@ -687,7 +735,7 @@ fn eat_whitespace(
             // the purpose of suppressing the newline.
 
             let mut multiline_comment_result = 0u16;
-            let any_comment = eat_comment(lexer, false, &mut multiline_comment_result);
+            let any_comment = eat_comment(lexer, unclosed, false, &mut multiline_comment_result);
             if any_comment == StopParsingTokenFound {
                 // This is a multiline comment. This scanner should be parsing those, so we might
                 // want to bail out and emit it instead. However, we only want to do that if we
@@ -836,14 +884,18 @@ fn eat_raw_str_part(
         return false;
     } else if hash_count == 0 {
         // If this is a raw_str_part, it's the first one - look for hashes
-        while lexer.lookahead == '#' as i32 {
-            hash_count = hash_count.wrapping_add(1);
-            advance(lexer);
-        }
-
-        if hash_count == 0 {
+        if lexer.lookahead != '#' as i32 {
             return false;
         }
+        let start = lexer.position().byte();
+        if !state.hashes.jump(lexer) {
+            state.hashes = Walk::start(lexer);
+            while lexer.lookahead == '#' as i32 {
+                advance(lexer);
+            }
+            state.hashes.reach(lexer);
+        }
+        hash_count = lexer.position().byte() - start;
 
         if lexer.lookahead == '"' as i32 {
             advance(lexer);
@@ -859,6 +911,14 @@ fn eat_raw_str_part(
     } else {
         return false;
     }
+
+    if state.raw_str.jump(hash_count, lexer) {
+        return false;
+    }
+    let mut unclosed = RawStr {
+        walk: Walk::start(lexer),
+        ..RawStr::default()
+    };
 
     // We're in a state where anything other than `hash_count` hash symbols in a row should be
     // eaten and is part of a string. The last character _before_ the hashes tells us what
@@ -904,8 +964,21 @@ fn eat_raw_str_part(
             }
             // Nothing special happened - let the string continue.
         }
+
+        // Take the rest of a longer run, which changes nothing, to know its length.
+        while lexer.lookahead == '#' as i32 {
+            current_hash_count += 1;
+            advance(lexer);
+        }
+        if last_char == b'"' {
+            unclosed.quoted = unclosed.quoted.max(current_hash_count);
+        } else if last_char == b'\\' && lexer.lookahead == '(' as i32 {
+            unclosed.escaped.insert(current_hash_count);
+        }
     }
 
+    unclosed.walk.reach(lexer);
+    state.raw_str = unclosed;
     false
 }
 
@@ -915,7 +988,7 @@ impl arborist::ExternalScanner for Scanner {
         // Consume any whitespace at the start.
         let token_is_immediate = !should_treat_as_wspace(lexer.lookahead);
         let mut ws_result = 0u16;
-        let ws_directive = eat_whitespace(lexer, valid_symbols, &mut ws_result);
+        let ws_directive = eat_whitespace(lexer, &mut self.comment, valid_symbols, &mut ws_result);
         if ws_directive == StopParsingTokenFound {
             lexer.result_symbol = ws_result;
             return true;
@@ -933,7 +1006,7 @@ impl arborist::ExternalScanner for Scanner {
         let comment = if ws_directive == ContinueParsingSlashConsumed {
             ws_directive
         } else {
-            eat_comment(lexer, true, &mut comment_result)
+            eat_comment(lexer, &mut self.comment, true, &mut comment_result)
         };
         if comment == StopParsingTokenFound {
             lexer.mark_end();
@@ -1001,10 +1074,10 @@ impl arborist::ExternalScanner for Scanner {
         self.ongoing_raw_str_hash_count = u32::from_be_bytes([buf[0], buf[1], buf[2], buf[3]]);
     }
 
-    /// `tree_sitter_swift_external_scanner_reset` zeroes the only field, which is what
+    /// `tree_sitter_swift_external_scanner_reset` zeroes the state, which is what
     /// `create` (calloc) returns.
     fn reset(&mut self) -> bool {
-        self.ongoing_raw_str_hash_count = 0;
+        *self = Scanner::default();
         true
     }
 }
@@ -1030,6 +1103,7 @@ mod tests {
 
         let s = Scanner {
             ongoing_raw_str_hash_count: 0x0102_0304,
+            ..Scanner::default()
         };
         let b = serialize(&s);
         // Big-endian, as the C shifts write it.
@@ -1038,6 +1112,7 @@ mod tests {
         // Dirty target: deserialize must replace the state.
         let mut got = Scanner {
             ongoing_raw_str_hash_count: 9,
+            ..Scanner::default()
         };
         got.deserialize(&b);
         assert_eq!(got, s);
@@ -1048,6 +1123,7 @@ mod tests {
         // C returns early when length < 4, so even the empty reset call keeps the state.
         let mut s = Scanner {
             ongoing_raw_str_hash_count: 3,
+            ..Scanner::default()
         };
         s.deserialize(&[]);
         assert_eq!(s.ongoing_raw_str_hash_count, 3);
@@ -1059,6 +1135,7 @@ mod tests {
     fn reset_zeroes() {
         let mut s = Scanner {
             ongoing_raw_str_hash_count: 3,
+            ..Scanner::default()
         };
         assert!(s.reset());
         assert_eq!(s, Scanner::default());

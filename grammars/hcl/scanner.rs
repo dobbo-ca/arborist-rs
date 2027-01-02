@@ -2,8 +2,12 @@
 //! state, `serialize`, `deserialize`, `reset` and `scan`.
 //!
 //! skip_comment is not ported: C defines it and never calls it.
+//!
+//! Unlike C, the scanner keeps what it has seen of the blank lines (`Walk`), until `reset`. The
+//! results are those of C.
 
 use crate::cctype::{iswalnum, iswspace, iswxdigit};
+use crate::lex::Walk;
 use arborist::{Lexer, Symbol};
 
 /// enum TokenType
@@ -58,6 +62,8 @@ struct Context {
 pub struct Scanner {
     /// `context_vec`.
     context_stack: Vec<Context>,
+    /// The newlines before a token.
+    lines: Walk,
 }
 
 impl Scanner {
@@ -83,6 +89,8 @@ impl Scanner {
         if self.context_stack.capacity() > 16 {
             self.context_stack = Vec::new();
         }
+        // The next parse can have another source.
+        self.lines = Walk::default();
     }
 
     /// VEC_POP
@@ -129,9 +137,11 @@ impl arborist::ExternalScanner for Scanner {
     fn scan(&mut self, l: &mut Lexer<'_>, valid_symbols: &[bool]) -> bool {
         let valid = |t: Tok| valid_symbols[t as usize];
         let mut has_leading_whitespace_with_newline = false;
+        let mut seen = false;
         while iswspace(l.lookahead) {
             if l.lookahead == b'\n' as i32 {
                 has_leading_whitespace_with_newline = true;
+                self.lines.pass(l, &mut seen);
             }
             l.advance(true);
         }
@@ -356,7 +366,10 @@ mod tests {
     use arborist::ExternalScanner;
 
     fn stack(context_stack: Vec<Context>) -> Scanner {
-        Scanner { context_stack }
+        Scanner {
+            context_stack,
+            ..Scanner::new()
+        }
     }
 
     fn ctx(typ: u32, id: &str) -> Context {

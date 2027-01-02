@@ -141,6 +141,11 @@ pub(crate) fn shrink_slab(c: usize, n: usize, max: usize) -> bool {
 #[derive(Debug, Default)]
 pub(crate) struct Stack {
     pub(crate) heads: Vec<StackHead>,
+    /// Whether a version is halted, and if so the others, in order. Halted ones pile up until
+    /// condense_stack, on some broken sources by the hundred, and every reduction asks for
+    /// the others.
+    any_halted: bool,
+    live: Vec<StackVersion>,
     pub(crate) slices: Vec<StackSlice>,
     pub(crate) iterators: Vec<StackIterator>,
     /// pop_all
@@ -210,40 +215,39 @@ impl Stack {
         node.ref_count = node.ref_count.wrapping_add(1);
     }
 
-    /// stack_node_release
+    /// stack_node_release. C recurses for every link but the first, and those links can
+    /// chain over the whole stack. Here `pending` holds the freed nodes that still have
+    /// links to release, and how many.
     pub(crate) fn node_release(&mut self, sp: &mut SubtreePool, node: u32) {
+        let mut pending: Vec<(u32, u16)> = Vec::new();
         let mut node = node;
         loop {
             let n = &mut self.nodes[node as usize];
             n.ref_count = n.ref_count.wrapping_sub(1);
-            if n.ref_count > 0 {
-                return;
+            let freed = n.ref_count == 0;
+            let mut link_count = n.link_count;
+            if freed && link_count == 0 {
+                self.node_pool.push(node);
+            }
+            if !freed || link_count == 0 {
+                let Some(next) = pending.pop() else {
+                    return;
+                };
+                (node, link_count) = next;
             }
 
-            let mut first_predecessor = 0;
-            let link_count = n.link_count;
-            if link_count > 0 {
-                for i in (1..link_count as usize).rev() {
-                    let link = *self.link(node, i);
-                    if link.subtree != NULL_SUBTREE {
-                        sp.release(link.subtree);
-                    }
-                    self.node_release(sp, link.node);
-                }
-                let link = self.nodes[node as usize].links[0];
-                if link.subtree != NULL_SUBTREE {
-                    sp.release(link.subtree);
-                }
-                first_predecessor = link.node;
+            // The last link first, as in C.
+            let link = *self.link(node, link_count as usize - 1);
+            if link.subtree != NULL_SUBTREE {
+                sp.release(link.subtree);
             }
-
-            // C keeps at most MAX_NODE_POOL_SIZE nodes and frees the rest.
-            self.node_pool.push(node);
-
-            if first_predecessor == 0 {
-                return;
+            if link_count > 1 {
+                pending.push((node, link_count - 1));
+            } else {
+                // C keeps at most MAX_NODE_POOL_SIZE nodes and frees the rest.
+                self.node_pool.push(node);
             }
-            node = first_predecessor;
+            node = link.node;
         }
     }
 
@@ -382,10 +386,55 @@ impl Stack {
             && sp.external_scanner_state_eq(left, right)
     }
 
-    /// stack_node_add_link. Allocates no node, so node indexes hold.
+    /// stack_node_add_link. Allocates no node, so node indexes hold. C recurses to merge the
+    /// nodes below two equivalent links, down to the base of the stack; here the merges under
+    /// way wait in `merging`: the node, the link added to it, the node that link is merged
+    /// into, and the next of its links.
     pub(crate) fn node_add_link(&mut self, sp: &mut SubtreePool, node: u32, link: StackLink) {
+        let mut merging: Vec<(u32, StackLink, u32, usize)> = Vec::new();
+        let (mut node, mut link) = (node, link);
+        loop {
+            if let Some(existing) = self.add_link_or_merge(sp, node, link) {
+                sp.visits += 1;
+                merging.push((node, link, existing, 0));
+            }
+
+            // The next link to add, of the innermost merge that has one left.
+            loop {
+                let Some(merge) = merging.last_mut() else {
+                    return;
+                };
+                let (parent, added, existing, j) = *merge;
+                if j < self.nodes[added.node as usize].link_count as usize {
+                    merge.3 += 1;
+                    (node, link) = (existing, *self.link(added.node, j));
+                    break;
+                }
+                merging.pop();
+
+                let mut dynamic_precedence = self.nodes[added.node as usize].dynamic_precedence;
+                if added.subtree != NULL_SUBTREE {
+                    dynamic_precedence =
+                        dynamic_precedence.wrapping_add(sp.dynamic_precedence(added.subtree));
+                }
+                let n = &mut self.nodes[parent as usize];
+                if dynamic_precedence > n.dynamic_precedence {
+                    n.dynamic_precedence = dynamic_precedence;
+                }
+            }
+        }
+    }
+
+    /// The body of stack_node_add_link up to its recursion: Some(existing) if the links of
+    /// link.node are to be added to the node `existing` instead.
+    fn add_link_or_merge(
+        &mut self,
+        sp: &mut SubtreePool,
+        node: u32,
+        link: StackLink,
+    ) -> Option<u32> {
         if link.node == node {
-            return;
+            return None;
         }
         let n = node as usize;
         let ln = link.node as usize;
@@ -407,10 +456,10 @@ impl Stack {
                             .dynamic_precedence
                             .wrapping_add(sp.dynamic_precedence(link.subtree));
                     }
-                    return;
+                    return None;
                 }
 
-                // If the previous nodes are mergeable, merge them recursively.
+                // If the previous nodes are mergeable, merge them.
                 let existing = existing_link.node;
                 let existing_node = &self.nodes[existing as usize];
                 let link_node = &self.nodes[ln];
@@ -418,28 +467,14 @@ impl Stack {
                     && existing_node.position.bytes == link_node.position.bytes
                     && existing_node.error_cost == link_node.error_cost
                 {
-                    let mut j = 0;
-                    while j < self.nodes[ln].link_count as usize {
-                        let l = *self.link(link.node, j);
-                        self.node_add_link(sp, existing, l);
-                        j += 1;
-                    }
-                    let mut dynamic_precedence = self.nodes[ln].dynamic_precedence;
-                    if link.subtree != NULL_SUBTREE {
-                        dynamic_precedence =
-                            dynamic_precedence.wrapping_add(sp.dynamic_precedence(link.subtree));
-                    }
-                    if dynamic_precedence > self.nodes[n].dynamic_precedence {
-                        self.nodes[n].dynamic_precedence = dynamic_precedence;
-                    }
-                    return;
+                    return Some(existing);
                 }
             }
             i += 1;
         }
 
         if self.nodes[n].link_count == MAX_LINK_COUNT {
-            return;
+            return None;
         }
 
         self.node_retain(link.node);
@@ -466,6 +501,8 @@ impl Stack {
         if dynamic_precedence > self.nodes[n].dynamic_precedence {
             self.nodes[n].dynamic_precedence = dynamic_precedence;
         }
+
+        None
     }
 
     /// summaryFree
@@ -474,6 +511,50 @@ impl Stack {
             summary.clear();
             self.summary_pool.push(summary);
         }
+    }
+
+    /// The k-th version that is not halted.
+    pub(crate) fn live_version(&self, k: usize) -> Option<StackVersion> {
+        if self.any_halted {
+            return self.live.get(k).copied();
+        }
+        (k < self.heads.len()).then_some(k as StackVersion)
+    }
+
+    /// Puts heads[version] in `live` or takes it out, as its status says.
+    fn update_live(&mut self, version: usize) {
+        let halted = self.heads[version].status == STACK_STATUS_HALTED;
+        if !self.any_halted {
+            if !halted {
+                return;
+            }
+            self.any_halted = true;
+            self.live.clear();
+            self.live.extend(0..self.heads.len() as StackVersion);
+        }
+        match self.live.binary_search(&(version as StackVersion)) {
+            Ok(i) if halted => {
+                self.live.remove(i);
+            }
+            Err(i) if !halted => self.live.insert(i, version as StackVersion),
+            _ => {}
+        }
+    }
+
+    /// Takes heads[version] out of the list: the versions above it move down by one.
+    fn head_remove(&mut self, version: usize) {
+        self.heads.remove(version);
+        if !self.any_halted {
+            return;
+        }
+        let i = self.live.partition_point(|&v| (v as usize) < version);
+        if self.live.get(i) == Some(&(version as StackVersion)) {
+            self.live.remove(i);
+        }
+        for v in &mut self.live[i..] {
+            *v -= 1;
+        }
+        self.any_halted = self.live.len() < self.heads.len();
     }
 
     /// stack_head_delete, of heads[version].
@@ -513,6 +594,7 @@ impl Stack {
         };
         let last_external_token = head.last_external_token;
         self.heads.push(head);
+        self.update_live(self.heads.len() - 1);
         self.node_retain(node);
         if last_external_token != NULL_SUBTREE {
             sp.retain(last_external_token);
@@ -824,8 +906,10 @@ impl Stack {
 
     /// ts_stack_halted_version_count
     pub(crate) fn halted_version_count(&self) -> u32 {
-        let halted = |h: &&StackHead| h.status == STACK_STATUS_HALTED;
-        self.heads.iter().filter(halted).count() as u32
+        if !self.any_halted {
+            return 0;
+        }
+        (self.heads.len() - self.live.len()) as u32
     }
 
     /// ts_stack_state
@@ -1179,7 +1263,7 @@ impl Stack {
     /// ts_stack_remove_version
     pub(crate) fn remove_version(&mut self, sp: &mut SubtreePool, version: StackVersion) {
         self.head_delete(sp, version);
-        self.heads.remove(version as usize);
+        self.head_remove(version as usize);
     }
 
     /// ts_stack_renumber_version
@@ -1198,12 +1282,15 @@ impl Stack {
         }
         self.head_delete(sp, v2);
         self.heads[t] = std::mem::take(&mut self.heads[s]);
-        self.heads.remove(s);
+        self.update_live(t);
+        self.head_remove(s);
     }
 
     /// ts_stack_swap_versions
     pub(crate) fn swap_versions(&mut self, v1: StackVersion, v2: StackVersion) {
         self.heads.swap(v1 as usize, v2 as usize);
+        self.update_live(v1 as usize);
+        self.update_live(v2 as usize);
     }
 
     /// ts_stack_copy_version
@@ -1223,6 +1310,7 @@ impl Stack {
         };
         let (node, last_external_token) = (head.node, head.last_external_token);
         self.heads.push(head);
+        self.update_live(self.heads.len() - 1);
         self.node_retain(node);
         if last_external_token != NULL_SUBTREE {
             sp.retain(last_external_token);
@@ -1278,6 +1366,7 @@ impl Stack {
     /// ts_stack_halt
     pub(crate) fn halt(&mut self, version: StackVersion) {
         self.heads[version as usize].status = STACK_STATUS_HALTED;
+        self.update_live(version as usize);
     }
 
     /// ts_stack_pause
@@ -1319,6 +1408,7 @@ impl Stack {
             self.head_delete(sp, version as StackVersion);
         }
         self.heads.clear();
+        self.any_halted = false;
         self.heads.push(StackHead {
             node: self.base_node,
             status: STACK_STATUS_ACTIVE,

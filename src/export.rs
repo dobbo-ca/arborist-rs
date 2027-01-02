@@ -398,6 +398,12 @@ impl Parser {
         self.tree.pool.children.capacity()
     }
 
+    /// Capacity in bytes of the slab of the external scanner states.
+    #[doc(hidden)]
+    pub fn ext_slab_cap(&self) -> usize {
+        self.tree.pool.ext.capacity()
+    }
+
     /// The advance calls of the last parse, also of one that stopped (the unit of
     /// `Limits::work_per_byte`).
     #[doc(hidden)]

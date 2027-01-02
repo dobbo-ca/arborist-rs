@@ -128,7 +128,7 @@ impl Lexer<'_> {
     pub(crate) fn get_chunk(&mut self) {
         let st = &mut self.state;
         st.chunk_start = st.current_position.bytes;
-        // Go compares with uint32(len(src)): a source of 4 GiB or more wraps, as there.
+        // No wrap: Parser::parse_with refuses a source longer than MAX_SOURCE_LEN.
         let src_len = self.src.len() as u32;
         if st.current_position.bytes >= src_len {
             st.chunk_size = 0;
@@ -345,6 +345,12 @@ impl Lexer<'_> {
         }
         self.get_lookahead();
         true
+    }
+
+    /// The token starts here, as `advance(true)` leaves it. After a `skip_to` over a walk of such
+    /// calls.
+    pub fn mark_start(&mut self) {
+        self.state.token_start_position = self.state.current_position;
     }
 
     /// ts_lexer__mark_end

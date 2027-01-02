@@ -1,7 +1,11 @@
 //! Port of gositter `grammars/lua/scanner.go` (tree-sitter-lua v0.5.0 `src/scanner.c`): the scanner
 //! state, `serialize`, `deserialize` and `scan`.
+//!
+//! Unlike C, the scanner keeps what searches without a result have seen of the source (`Walk`),
+//! until the next parse. The results are those of C.
 
 use crate::cctype::iswspace;
+use crate::lex::{Walk, Walks};
 use arborist::{Lexer, Symbol};
 
 /// enum TokenType (the `Block` prefix on every name follows C's TokenType)
@@ -42,6 +46,8 @@ pub struct Scanner {
     /// `char`, signed on the oracle's targets.
     ending_char: i8,
     level_count: u8,
+    /// Searches for a closing bracket, by its level.
+    unclosed: Walks<u8>,
 }
 
 impl Scanner {
@@ -82,6 +88,10 @@ impl Scanner {
 
     /// scan_block_content
     fn scan_block_content(&mut self, l: &mut Lexer<'_>) -> bool {
+        if self.unclosed.jump(&self.level_count, l) {
+            return false;
+        }
+        let walk = Walk::start(l);
         while l.lookahead != 0 {
             if l.lookahead == b']' as i32 {
                 l.mark_end();
@@ -93,6 +103,7 @@ impl Scanner {
                 l.advance(false);
             }
         }
+        self.unclosed.keep(self.level_count, walk, l);
         false
     }
 
@@ -213,6 +224,7 @@ mod tests {
             let mut got = Scanner {
                 ending_char: 5,
                 level_count: 9,
+                ..Scanner::new()
             };
             got.deserialize(&want);
             let n = got.serialize(&mut buf);
@@ -230,6 +242,7 @@ mod tests {
         let mut s = Scanner {
             ending_char: 5,
             level_count: 9,
+            ..Scanner::new()
         };
         s.deserialize(&[]);
         assert!(

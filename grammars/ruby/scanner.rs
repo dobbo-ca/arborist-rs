@@ -2,9 +2,13 @@
 //! order and the advance/mark_end/eof call sequence follow C on every path.
 //!
 //! The wctype calls run in the "C" locale (nothing calls setlocale), where they are ASCII only.
+//!
+//! Unlike C, the scanner keeps what literals without an end have shown of the source (`Walk`),
+//! until the next parse. The results are those of C.
 
 use crate::cchar;
 use crate::cctype::{iswalnum, iswalpha, iswdigit, iswlower, iswspace, iswupper};
+use crate::lex::{Walk, Walks};
 use arborist::SERIALIZATION_BUFFER_SIZE;
 
 // enum TokenType
@@ -71,6 +75,9 @@ pub struct Scanner {
     pub has_leading_whitespace: bool,
     pub literal_stack: Vec<Literal>,
     pub open_heredocs: Vec<Heredoc>,
+    /// Searches for the end of a literal: whether a space stops them, the delimiters, and
+    /// whether an interpolation does.
+    unclosed: Walks<(bool, i32, i32, bool)>,
 }
 
 impl Scanner {
@@ -737,6 +744,19 @@ impl Scanner {
         let mut has_content = false;
         let stop_on_space = typ == tok::SYMBOL_ARRAY_START || typ == tok::STRING_ARRAY_START;
 
+        let end = (
+            stop_on_space,
+            open_delimiter,
+            close_delimiter,
+            allows_interpolation,
+        );
+        if self.unclosed.jump(&end, lexer) {
+            return false;
+        }
+        let mut walk = Walk::start(lexer);
+        // The open delimiters without a close one so far.
+        let mut open = Vec::new();
+
         loop {
             if stop_on_space && iswspace(lexer.lookahead) {
                 if has_content {
@@ -746,6 +766,7 @@ impl Scanner {
                 }
                 return false;
             }
+            let at = lexer.position().byte();
             if lexer.lookahead == close_delimiter {
                 lexer.mark_end();
                 if self.literal_stack[top].nesting_depth == 1 {
@@ -766,10 +787,13 @@ impl Scanner {
                 }
                 self.literal_stack[top].nesting_depth =
                     self.literal_stack[top].nesting_depth.wrapping_sub(1);
+                // From between the two delimiters, this one ends the walk.
+                walk.except(open.pop().map_or(walk.from(), |open| open + 1), at);
                 lexer.advance(false);
             } else if lexer.lookahead == open_delimiter {
                 self.literal_stack[top].nesting_depth =
                     self.literal_stack[top].nesting_depth.wrapping_add(1);
+                open.push(at);
                 lexer.advance(false);
             } else if allows_interpolation && lexer.lookahead == ch('#') {
                 lexer.mark_end();
@@ -784,6 +808,10 @@ impl Scanner {
                 if scan_short_interpolation(lexer, has_content, tok::STRING_CONTENT) {
                     return true;
                 }
+                if !has_content {
+                    // It can have taken more than the `#`, and only does at the start.
+                    walk = Walk::start(lexer);
+                }
             } else if lexer.lookahead == ch('\\') {
                 if allows_interpolation {
                     if has_content {
@@ -794,10 +822,13 @@ impl Scanner {
                     return false;
                 }
                 lexer.advance(false);
+                let escaped = lexer.position().byte();
+                walk.except(escaped, escaped);
                 lexer.advance(false);
             } else if lexer.eof() {
                 lexer.advance(false);
                 lexer.mark_end();
+                self.unclosed.keep(end, walk, lexer);
                 return false;
             } else {
                 lexer.advance(false);
@@ -1196,6 +1227,7 @@ mod tests {
                     ..Heredoc::default()
                 },
             ],
+            ..Scanner::default()
         };
         got.deserialize(&b);
         assert!(
@@ -1334,6 +1366,7 @@ mod tests {
                 word: b"A".to_vec(),
                 ..Heredoc::default()
             }],
+            ..Scanner::default()
         };
         s.deserialize(&[]);
         assert!(
