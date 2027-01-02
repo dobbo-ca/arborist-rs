@@ -8,7 +8,7 @@ description = "Port of gositter cmd/gengrammar: reads a tree-sitter parser.c and
 publish = false
 
 [dependencies]
-deflate = { git = "https://github.com/dobbo-ca/deflate-rs", rev = "ae5a0e743fd7169be12892710270860deb457d00" }
+deflate = { git = "https://github.com/dobbo-ca/deflate-rs", rev = "f18e5ab07997522a8e77b7e275de79e57e76f77a" }
 
 [lints.rust]
 unsafe_code = "forbid"
